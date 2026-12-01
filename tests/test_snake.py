@@ -158,7 +158,7 @@ class ScoreAndBestTest(unittest.TestCase):
         self.assertIn("SCORE  20", text)
         self.assertIn("LENGTH 3", text)
         self.assertIn("BEST   40", text)
-        self.assertIn("1-4: games   Ctrl+T: monitor", text)
+        self.assertIn("1-4: games   F1: monitor", text)
 
     def test_game_over_message_is_shown(self):
         s = fresh()

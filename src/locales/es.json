@@ -15,7 +15,7 @@
   "status_paused": "PAUSA - P: continuar",
   "status_playing": "1-4: cambiar juego",
   "tty_required": "Ejecútelo en una terminal interactiva.",
-  "toggle_hint": "Ctrl+T: cambiar   2: escalera   3: serpiente   4: buscaminas",
+  "toggle_hint": "F1: cambiar   2: escalera   3: serpiente   4: buscaminas",
   "monitor": {
     "prompt": "$ ",
     "command_help": {
@@ -33,7 +33,7 @@
   "ladder": {
     "title": "JUEGO DE ESCALERA",
     "pick": "←/→: elige la columna de inicio y sigue el camino hacia abajo",
-    "hint": "1-4: juegos   R: nueva escalera   Ctrl+T: monitor   Q: salir",
+    "hint": "1-4: juegos   R: nueva escalera   F1: monitor   Q: salir",
     "picked": "inicio {start} -> final {end}",
     "none": "Aún no has elegido columna"
   },
@@ -46,7 +46,7 @@
     "full": "¡LLENO! - R: jugar otra vez",
     "controls": "Flechas/WASD: girar",
     "quit": "Q: salir   R: reiniciar",
-    "switch": "1-4: juegos   Ctrl+T: monitor"
+    "switch": "1-4: juegos   F1: monitor"
   },
   "minesweeper": {
     "title": "BUSCAMINAS",
@@ -57,6 +57,6 @@
     "controls": "Flechas/WASD: mover",
     "open": "Espacio/Enter: abrir   F: bandera",
     "quit": "Q: salir   R: reiniciar",
-    "switch": "1-4: juegos   Ctrl+T: monitor"
+    "switch": "1-4: juegos   F1: monitor"
   }
 }

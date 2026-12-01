@@ -15,7 +15,7 @@
   "status_paused": "PAUSED - P: resume",
   "status_playing": "1-4: switch game",
   "tty_required": "Please run this in an interactive terminal.",
-  "toggle_hint": "Ctrl+T: switch   2: ladder   3: snake   4: minesweeper",
+  "toggle_hint": "F1: switch   2: ladder   3: snake   4: minesweeper",
   "monitor": {
     "prompt": "$ ",
     "command_help": {
@@ -33,7 +33,7 @@
   "ladder": {
     "title": "LADDER GAME",
     "pick": "Left/Right: choose a start column and trace the path down",
-    "hint": "1-4: games   R: new ladder   Ctrl+T: monitor   Q: quit",
+    "hint": "1-4: games   R: new ladder   F1: monitor   Q: quit",
     "picked": "start {start} -> end {end}",
     "none": "No column picked yet"
   },
@@ -46,7 +46,7 @@
     "full": "FULL! - R: play again",
     "controls": "Arrows/WASD: turn",
     "quit": "Q: quit   R: restart",
-    "switch": "1-4: games   Ctrl+T: monitor"
+    "switch": "1-4: games   F1: monitor"
   },
   "minesweeper": {
     "title": "MINESWEEPER",
@@ -57,6 +57,6 @@
     "controls": "Arrows/WASD: move",
     "open": "Space/Enter: open   F: flag",
     "quit": "Q: quit   R: restart",
-    "switch": "1-4: games   Ctrl+T: monitor"
+    "switch": "1-4: games   F1: monitor"
   }
 }

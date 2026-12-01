@@ -187,7 +187,7 @@ class RenderTest(unittest.TestCase):
         text = "\n".join(plain(line) for line in ms.render(now=0.0))
         self.assertIn("MINES  1", text)
         self.assertIn("TIME   0s", text)
-        self.assertIn("1-4: games   Ctrl+T: monitor", text)
+        self.assertIn("1-4: games   F1: monitor", text)
 
     def test_game_over_message_is_shown(self):
         ms = board({(0, 0)})

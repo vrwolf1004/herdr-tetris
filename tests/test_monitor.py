@@ -84,7 +84,7 @@ class MonitorTest(unittest.TestCase):
 
     def test_no_hint_line_is_drawn(self):
         lines = make_monitor().render(78)
-        self.assertFalse(any("Ctrl+T" in plain(line) for line in lines))
+        self.assertFalse(any("F1" in plain(line) for line in lines))
 
     def test_every_service_row_is_shown(self):
         lines = [plain(line) for line in make_monitor().render(78)]

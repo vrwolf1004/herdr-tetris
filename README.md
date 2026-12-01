@@ -4,7 +4,7 @@
 
 Languages: English (default) · Korean · Japanese · German · Spanish · French · Russian
 
-Terminal games for herdr's shared `herdr-dock` workspace: Tetris (`1`), Ladder (`2`), Snake (`3`), and Minesweeper (`4`). It opens on a fake system monitor, and `Ctrl+T` switches between the monitor and the games.
+Terminal games for herdr's shared `herdr-dock` workspace: Tetris (`1`), Ladder (`2`), Snake (`3`), and Minesweeper (`4`). It opens on a fake system monitor, and `F1` switches between the monitor and the games.
 
 ## Installation
 

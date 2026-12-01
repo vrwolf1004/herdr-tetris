@@ -15,7 +15,7 @@
   "status_paused": "PAUSE - P: weiter",
   "status_playing": "1-4: Spiel wechseln",
   "tty_required": "Bitte in einem interaktiven Terminal ausführen.",
-  "toggle_hint": "Ctrl+T: wechseln   2: Leiter   3: Schlange   4: Minensuche",
+  "toggle_hint": "F1: wechseln   2: Leiter   3: Schlange   4: Minensuche",
   "monitor": {
     "prompt": "$ ",
     "command_help": {
@@ -33,7 +33,7 @@
   "ladder": {
     "title": "LEITERSPIEL",
     "pick": "←/→: Startspalte wählen und Weg nach unten verfolgen",
-    "hint": "1-4: Spiele   R: neue Leiter   Ctrl+T: Monitor   Q: beenden",
+    "hint": "1-4: Spiele   R: neue Leiter   F1: Monitor   Q: beenden",
     "picked": "Start {start} -> Ziel {end}",
     "none": "Noch keine Spalte gewählt"
   },
@@ -46,7 +46,7 @@
     "full": "VOLL! - R: nochmal spielen",
     "controls": "Pfeile/WASD: drehen",
     "quit": "Q: beenden   R: neu starten",
-    "switch": "1-4: Spiele   Ctrl+T: Monitor"
+    "switch": "1-4: Spiele   F1: Monitor"
   },
   "minesweeper": {
     "title": "MINENSUCHE",
@@ -57,6 +57,6 @@
     "controls": "Pfeile/WASD: bewegen",
     "open": "Leertaste/Enter: öffnen   F: Flagge",
     "quit": "Q: beenden   R: neu starten",
-    "switch": "1-4: Spiele   Ctrl+T: Monitor"
+    "switch": "1-4: Spiele   F1: Monitor"
   }
 }

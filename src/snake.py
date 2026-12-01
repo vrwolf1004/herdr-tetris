@@ -56,7 +56,7 @@ DEFAULT_TEXT = {
     "full": "FULL! - R: play again",
     "controls": "Arrows/WASD: turn",
     "quit": "Q: quit   R: restart",
-    "switch": "1-4: games   Ctrl+T: monitor",
+    "switch": "1-4: games   F1: monitor",
 }
 
 

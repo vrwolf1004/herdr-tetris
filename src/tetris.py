@@ -1,7 +1,7 @@
 """터미널에서 실행하는 테트리스. 실행: python src/tetris.py [--lang auto|en|ko]
 
 게임 규칙은 game.py에 있고, 여기서는 화면 출력과 키 입력만 다룬다.
-처음 보이는 화면은 monitor.py 의 모니터링 화면이고, Ctrl+T 로 게임과 오간다.
+처음 보이는 화면은 monitor.py 의 모니터링 화면이고, F1 로 게임과 오간다.
 화면 문자열은 locales/ 아래 언어 파일에서 읽는다(i18n.py 참고).
 Windows(msvcrt)와 macOS/Linux(termios)를 모두 지원하며 표준 라이브러리만 쓴다.
 """
@@ -37,13 +37,13 @@ ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 SPECIAL_KEYS = {
     "\r": "enter",
     "\n": "enter",
-    "\x14": "switch",  # Ctrl+T: 게임과 모니터 전환
     "\x08": "backspace",
     "\x7f": "backspace",
     "\x03": "interrupt",  # Windows 에서 Ctrl+C 가 글자로 들어올 때
 }
 # 방향키: Windows 콘솔은 0x00/0xE0 뒤에 코드, 그 외 터미널은 ESC [ 뒤에 문자가 온다.
 WIN_ARROW_KEYS = {"H": "up", "P": "down", "K": "left", "M": "right"}
+WIN_FUNCTION_KEYS = {";": "switch"}  # F1 (0x00 or 0xE0 then ";")
 ANSI_ARROW_KEYS = {"A": "up", "B": "down", "C": "right", "D": "left"}
 # 게임 화면에서 키를 게임 동작으로 바꾼다. 방향키와 WASD 를 같이 쓴다.
 GAME_ACTIONS = {
@@ -155,7 +155,8 @@ def _read_key_windows(timeout):
         time.sleep(0.01)
     ch = msvcrt.getwch()
     if ch in ("\x00", "\xe0"):
-        return WIN_ARROW_KEYS.get(msvcrt.getwch())
+        code = msvcrt.getwch()
+        return WIN_ARROW_KEYS.get(code) or WIN_FUNCTION_KEYS.get(code)
     return SPECIAL_KEYS.get(ch, ch)
 
 
@@ -178,6 +179,8 @@ def _read_key_posix(timeout):
     if ch == "\x1b":
         if select.select([fd], [], [], 0.01)[0]:
             seq = os.read(fd, 2).decode(errors="ignore")
+            if seq == "OP":  # F1 on POSIX terminals
+                return "switch"
             if seq.startswith("["):
                 return ANSI_ARROW_KEYS.get(seq[1:])
         return None
@@ -228,7 +231,7 @@ def ladder_lines(ladder, selected, strings):
 
 
 def new_ladder_state():
-    """사다리 화면의 상태. 사다리 줄과 고른 열을 함께 들고 있어서 Ctrl+T 로 나갔다 와도 남는다."""
+    """사다리 화면의 상태. 사다리 줄과 고른 열을 함께 들고 있어서 F1 로 나갔다 와도 남는다."""
     return {"ladder": Ladder(), "selected": None}
 
 
@@ -236,7 +239,7 @@ def play_ladder(strings, state):
     """사다리게임 화면을 돌린다. 'monitor', 'quit', 또는 숫자 키('1'~'4')를 반환한다.
 
     ←/→ 로 시작 열을 고르면 아래까지 가는 경로를 보여 준다. R 은 새 사다리다.
-    Ctrl+T 는 모니터 화면이다. 숫자 키는 그 게임으로 바로 간다.
+    F1 는 모니터 화면이다. 숫자 키는 그 게임으로 바로 간다.
     """
     while True:
         draw(ladder_lines(state["ladder"], state["selected"], strings))
@@ -318,7 +321,7 @@ def play_snake(game, strings):
 
 
 def play_monitor(monitor):
-    """모니터 화면만 돌린다. 'back'(Ctrl+T), 'game'(game 명령), 'quit' 중 하나를 반환한다.
+    """모니터 화면만 돌린다. 'back'(F1), 'game'(game 명령), 'quit' 중 하나를 반환한다.
 
     숫자 키는 입력줄 글자다. 게임으로 가지 않는다.
     """
@@ -343,7 +346,7 @@ def play(game, strings, monitor, in_monitor):
     """한 판을 진행한다. 'restart', 'quit', 또는 숫자 키('1'~'4')를 반환한다.
 
     in_monitor 가 True 면 모니터링 화면을 보여 주고 게임은 멈춰 둔다.
-    Ctrl+T 로 화면을 바꾸고, 모니터에서는 Enter 로 입력줄을 실행한다. game 명령도 게임 화면으로 간다.
+    F1 로 화면을 바꾸고, 모니터에서는 Enter 로 입력줄을 실행한다. game 명령도 게임 화면으로 간다.
     게임 화면에서 숫자 키 1~4 를 누르면 그 화면으로 간다(반환값은 그 숫자다). 모니터에서는 숫자가 입력줄 글자다.
     """
     paused = False
@@ -428,8 +431,8 @@ def main(argv=None):
     monitor = Monitor(strings["monitor"])
     try:
         with TerminalMode():
-            # 처음에는 모니터링 화면을 보여 준다. 모니터의 Ctrl+T 는 tetris 게임 화면으로 간다.
-            screen, back = "monitor", "tetris"  # back: 모니터에서 Ctrl+T 를 누르면 돌아갈 화면
+            # 처음에는 모니터링 화면을 보여 준다. 모니터의 F1 는 tetris 게임 화면으로 간다.
+            screen, back = "monitor", "tetris"  # back: 모니터에서 F1 를 누르면 돌아갈 화면
             game = Game()
             snake_game = snake.Snake()  # 최고 점수를 들고 있다. 판이 바뀌어도 남는다.
             minesweeper_game = minesweeper.Minesweeper()
@@ -457,7 +460,7 @@ def main(argv=None):
                 if result == "quit":
                     break
                 if result == "monitor":
-                    # 게임 화면에서 Ctrl+T: 진행 상태는 그대로 두고 모니터를 보여 준다.
+                    # 게임 화면에서 F1: 진행 상태는 그대로 두고 모니터를 보여 준다.
                     back, screen = screen, "monitor"
                 elif result == "restart":
                     game = Game()

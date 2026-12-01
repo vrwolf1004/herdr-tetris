@@ -56,7 +56,7 @@ class ViewSwitchTest(unittest.TestCase):
 
     def test_game_hint_shows_the_switch_key(self):
         _, frames, _, _ = run_play(["switch"])
-        self.assertIn("Ctrl+T: switch", frames[-1])
+        self.assertIn("F1: switch", frames[-1])
 
     def test_switch_in_game_returns_to_monitor_and_game_stays_frozen(self):
         _, frames, game, _ = run_play(["switch", "a", "switch"])
@@ -73,7 +73,7 @@ class ViewSwitchTest(unittest.TestCase):
         self.assertEqual(result, "quit")
 
     def test_ctrl_t_is_the_switch_key_and_tab_is_not(self):
-        self.assertEqual(tetris.SPECIAL_KEYS["\x14"], "switch")
+        self.assertEqual(tetris.WIN_FUNCTION_KEYS[";"], "switch")  # F1
         self.assertNotIn("\t", tetris.SPECIAL_KEYS)
 
 

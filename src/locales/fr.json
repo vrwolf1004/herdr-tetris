@@ -15,7 +15,7 @@
   "status_paused": "PAUSE - P : reprendre",
   "status_playing": "1-4 : changer de jeu",
   "tty_required": "Veuillez lancer ceci dans un terminal interactif.",
-  "toggle_hint": "Ctrl+T : basculer   2 : échelle   3 : serpent   4 : démineur",
+  "toggle_hint": "F1 : basculer   2 : échelle   3 : serpent   4 : démineur",
   "monitor": {
     "prompt": "$ ",
     "command_help": {
@@ -33,7 +33,7 @@
   "ladder": {
     "title": "JEU DE L'ÉCHELLE",
     "pick": "←/→ : choisir la colonne de départ et suivre le chemin",
-    "hint": "1-4 : jeux   R : nouvelle échelle   Ctrl+T : moniteur   Q : quitter",
+    "hint": "1-4 : jeux   R : nouvelle échelle   F1 : moniteur   Q : quitter",
     "picked": "départ {start} -> arrivée {end}",
     "none": "Aucune colonne choisie"
   },
@@ -46,7 +46,7 @@
     "full": "PLEIN ! - R : rejouer",
     "controls": "Flèches/WASD : tourner",
     "quit": "Q : quitter   R : recommencer",
-    "switch": "1-4 : jeux   Ctrl+T : moniteur"
+    "switch": "1-4 : jeux   F1 : moniteur"
   },
   "minesweeper": {
     "title": "DÉMINEUR",
@@ -57,6 +57,6 @@
     "controls": "Flèches/WASD : déplacer",
     "open": "Espace/Entrée : ouvrir   F : drapeau",
     "quit": "Q : quitter   R : recommencer",
-    "switch": "1-4 : jeux   Ctrl+T : moniteur"
+    "switch": "1-4 : jeux   F1 : moniteur"
   }
 }

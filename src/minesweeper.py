@@ -75,7 +75,7 @@ DEFAULT_TEXT = {
     "controls": "Arrows/WASD: move",
     "open": "Space/Enter: open   F: flag",
     "quit": "Q: quit   R: restart",
-    "switch": "1-4: games   Ctrl+T: monitor",
+    "switch": "1-4: games   F1: monitor",
 }
 
 
