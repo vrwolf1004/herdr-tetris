@@ -127,7 +127,7 @@ macOS에서는 기본 설정상 `Ctrl+T`가 `SIGINFO` 신호를 보내서 프로
 - dock 등록 키는 `herdr-tetris`(`DOCK_KEY`)라서 dock 표시 파일은 `herdr-tetris.dock`입니다. `start`는 `register_dock`으로 dock 제목을 `mon`으로 등록합니다.
 - 플러그인은 `mon` id(`AGENT_ID`)의 가짜 agent로 등록되고, 표시 이름도 `mon`입니다(`src/plugin.py`).
 - `stop`은 게임 pane을 닫아 게임을 끝냅니다. agent 등록을 해제하고 dock pane을 돌려줍니다. dock에 다른 블록이 없으면 workspace 전체를 닫습니다.
-- dock 배치는 설치된 `herdr-dock-grid`가 있으면 그 원본을 쓰고, 없으면 `src/dock_layout.py` 복사본을 씁니다. `src/dock_layout.py`와 `src/herdr_api.py`는 herdr-dock-grid 파일의 복사본입니다.
+- dock 배치는 링크된 `herdr-dock-grid`에서 가져오며 필수입니다. `dock_layout.py`와 `herdr_api.py` 복사본은 없습니다.
 
 Windows는 `python`, 그 밖의 플랫폼은 `python3 -X utf8`을 씁니다. timekit 매니페스트와 같은 방식입니다.
 

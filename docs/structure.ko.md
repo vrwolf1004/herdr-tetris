@@ -13,8 +13,6 @@ herdr-tetris/
 │   ├── monitor.py            시작할 때 보이는 모니터 화면과 명령 입력줄, 게임 규칙 없음
 │   ├── plugin.py             herdr 진입점: start / stop / host(dock pane, agent "mon")
 │   ├── i18n.py               언어 결정과 문자열 로딩
-│   ├── dock_layout.py        herdr-dock-grid의 dock 배치 모듈 복사본
-│   ├── herdr_api.py          herdr-dock-grid의 herdr CLI/socket 래퍼 복사본
 │   └── locales/
 │       ├── en.json           영어 문자열(monitor 항목 포함)
 │       └── ko.json           한국어 문자열(monitor 항목 포함)
@@ -74,12 +72,12 @@ herdr 진입점입니다. 게임을 공용 dock에 연결합니다.
 - `start`: dock pane을 확보한 뒤 그 안에서 `host`를 실행합니다. 게임이 이미 떠 있으면 아무것도 하지 않습니다(`cmd_start`).
 - `stop`: agent를 해제하고 pane을 닫습니다(dock이 비면 workspace를 닫음). dock 배정도 반환합니다(`cmd_stop`).
 - `host`: agent를 등록하고, dock을 맨 아래에 두고, `tetris.main`을 실행한 뒤 끝나면 agent를 해제합니다(`cmd_host`).
-- `load_dock_layout`: 설치된 `herdr-dock-grid`가 있으면 그 원본, 없으면 `src/dock_layout.py`를 씁니다(`src/plugin.py`, `load_dock_layout`).
+- `_grid_src`: `herdr plugin list`로 링크된 `herdr-dock-grid`를 찾아 `dock_layout`, `herdr_api`를 가져옵니다(`src/plugin.py`). 링크되어 있지 않으면 안내와 함께 종료합니다.
 - `DOCK_KEY = "herdr-tetris"`: dock 등록 키이며 표시 파일은 `herdr-tetris.dock`입니다. `AGENT_ID = "mon"`: agent 표시 이름입니다(`src/plugin.py`).
 
-### `src/dock_layout.py`, `src/herdr_api.py`
+### 공용 모듈: `dock_layout`, `herdr_api`
 
-herdr-dock-grid 파일의 복사본이며, 복사 시점의 원본과 같습니다. `dock_layout`은 dock 배정과 반환을 맡고, `herdr_api`는 herdr CLI와 socket을 감쌉니다.
+링크된 herdr-dock-grid에서 가져옵니다. 이 플러그인에는 복사본이 없습니다. `dock_layout`은 dock 배정과 반환을 맡고, `herdr_api`는 herdr CLI와 socket을 감쌉니다.
 
 ### `src/i18n.py`
 

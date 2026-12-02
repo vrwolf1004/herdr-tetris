@@ -18,7 +18,10 @@ From a local checkout:
 
 ```sh
 herdr plugin link /path/to/herdr-tetris
+herdr plugin link /path/to/herdr-dock-grid
 ```
+
+The dock code comes from the linked `herdr-dock-grid`, so link it as well.
 
 ## Actions
 

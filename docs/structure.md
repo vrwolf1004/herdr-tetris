@@ -13,8 +13,6 @@ herdr-tetris/
 │   ├── monitor.py            startup monitor screen, command line, no game rules
 │   ├── plugin.py             herdr entry point: start / stop / host (dock pane, agent "mon")
 │   ├── i18n.py               language resolution and string loading
-│   ├── dock_layout.py        copy of herdr-dock-grid's dock layout module
-│   ├── herdr_api.py          copy of herdr-dock-grid's herdr CLI/socket wrapper
 │   └── locales/
 │       ├── en.json           English strings (including the monitor block)
 │       └── ko.json           Korean strings (including the monitor block)
@@ -74,12 +72,12 @@ herdr entry point. It connects the game to the shared dock.
 - `start`: allocates the dock pane, then runs `host` in it. Does nothing if the game is already running (`cmd_start`)
 - `stop`: releases the agent, closes the pane (or the workspace if the dock is empty), releases the dock allocation (`cmd_stop`)
 - `host`: registers the agent, keeps the dock at the bottom, runs `tetris.main`, and releases the agent on exit (`cmd_host`)
-- `load_dock_layout`: uses the installed `herdr-dock-grid` if present, otherwise `src/dock_layout.py` (`src/plugin.py`, `load_dock_layout`)
+- `_grid_src`: finds the linked `herdr-dock-grid` through `herdr plugin list` and imports `dock_layout` and `herdr_api` from it (`src/plugin.py`). Exits with a message if it is not linked.
 - `DOCK_KEY = "herdr-tetris"`: the dock registration key, which gives the marker file `herdr-tetris.dock`. `AGENT_ID = "mon"`: the agent display name (`src/plugin.py`)
 
-### `src/dock_layout.py`, `src/herdr_api.py`
+### Shared modules: `dock_layout`, `herdr_api`
 
-Copies of the herdr-dock-grid files, identical to the originals at the time of copying. `dock_layout` owns dock allocation and release. `herdr_api` wraps the herdr CLI and socket.
+These come from the linked herdr-dock-grid. The plugin keeps no copies. `dock_layout` owns dock allocation and release. `herdr_api` wraps the herdr CLI and socket.
 
 ### `src/i18n.py`
 

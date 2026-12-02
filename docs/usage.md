@@ -127,7 +127,7 @@ The repository is also a herdr plugin (`herdr-plugin.toml`). Its actions run `sr
 - The dock registration key is `herdr-tetris` (`DOCK_KEY`), so the dock marker file is `herdr-tetris.dock`. `start` sets the dock title to `mon` with `register_dock`.
 - The plugin registers a fake agent with the id `mon` (`AGENT_ID`) and sets its display name to `mon` (`src/plugin.py`).
 - `stop` closes the game pane, which stops the game. It removes the agent registration and releases the dock pane. If the dock has no other blocks, it closes the whole workspace.
-- The dock layout comes from the installed `herdr-dock-grid` when present. Otherwise it uses the copy in `src/dock_layout.py`. Both `src/dock_layout.py` and `src/herdr_api.py` are copies of the herdr-dock-grid files.
+- The dock layout comes from the linked `herdr-dock-grid`, which is required. The plugin keeps no copies of `dock_layout.py` or `herdr_api.py`.
 
 Windows uses `python` and the other platforms use `python3 -X utf8`, following the timekit manifest.
 

@@ -18,7 +18,10 @@ herdr plugin install vrwolf1004/herdr-tetris
 
 ```sh
 herdr plugin link /path/to/herdr-tetris
+herdr plugin link /path/to/herdr-dock-grid
 ```
+
+도크 배치 코드는 링크된 `herdr-dock-grid`에서 가져오므로 함께 링크해야 합니다.
 
 ## Actions
 
