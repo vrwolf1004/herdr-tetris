@@ -1,4 +1,5 @@
 import io
+import itertools
 import os
 import random
 import sys
@@ -7,10 +8,10 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-import i18n  # noqa: E402
-import tetris  # noqa: E402
-from game import Game  # noqa: E402
-from monitor import Monitor  # noqa: E402
+from extend import i18n  # noqa: E402
+from extend import tetris  # noqa: E402
+from core.game import Game  # noqa: E402
+from extend.monitor import Monitor  # noqa: E402
 from usage_stub import FakeUsage  # noqa: E402
 
 
@@ -22,9 +23,10 @@ def run_play(keys, in_monitor=True):
     game.game_over = True  # 숫자 키로 넘어가는 경우를 보므로 판은 끝나 있다 (진행 중이면 숫자 키는 무시된다)
     frames = []
     pending = list(keys)
+    exit_keys = itertools.cycle(("ctrl+q", "y"))
 
     def fake_read_key(_timeout):
-        return pending.pop(0) if pending else "interrupt"
+        return pending.pop(0) if pending else next(exit_keys)
 
     with mock.patch.object(tetris, "read_key", side_effect=fake_read_key), \
             mock.patch.object(tetris, "draw", side_effect=lambda lines: frames.append("\n".join(lines))):
@@ -32,11 +34,12 @@ def run_play(keys, in_monitor=True):
     return result, frames, game, monitor
 
 
-def keys_then_interrupt(keys):
+def keys_then_quit(keys):
     pending = list(keys)
+    exit_keys = itertools.cycle(("ctrl+q", "y"))
 
     def fake_read_key(_timeout):
-        return pending.pop(0) if pending else "interrupt"
+        return pending.pop(0) if pending else next(exit_keys)
 
     return fake_read_key
 
@@ -45,9 +48,10 @@ def run_ladder(keys, seed=1):
     strings = i18n.load_strings("en")
     frames = []
     pending = list(keys)
+    exit_keys = itertools.cycle(("ctrl+q", "y"))
 
     def fake_read_key(_timeout):
-        return pending.pop(0) if pending else "interrupt"
+        return pending.pop(0) if pending else next(exit_keys)
 
     with mock.patch.object(tetris, "read_key", side_effect=fake_read_key), \
             mock.patch.object(tetris, "draw", side_effect=lambda lines: frames.append("\n".join(lines))):
@@ -104,9 +108,9 @@ class LadderScreenTest(unittest.TestCase):
         result, _ = run_ladder(["1"])
         self.assertEqual(result, "1")
 
-    def test_q_and_interrupt_quit(self):
+    def test_q_and_ctrl_q_quit(self):
         self.assertEqual(run_ladder(["q"])[0], "quit")
-        self.assertEqual(run_ladder(["interrupt"])[0], "quit")
+        self.assertEqual(run_ladder(["ctrl+q", "y"])[0], "quit")
 
     def test_arrow_right_picks_start_column_and_shows_path(self):
         _, frames = run_ladder(["right", "right"])
@@ -163,10 +167,10 @@ class KeyFlowTest(unittest.TestCase):
 
     @mock.patch.object(tetris, "Game", new=finished_tetris)
     def test_tetris_to_ladder_and_back_then_monitor_and_quit(self):
-        keys = ["switch", "2", "1", "switch", "interrupt"]
+        keys = ["switch", "2", "1", "switch", "ctrl+q", "y"]
         frames = []
         draw = lambda lines: frames.append(chr(10).join(lines))
-        with mock.patch.object(tetris, "read_key", side_effect=keys_then_interrupt(keys)):
+        with mock.patch.object(tetris, "read_key", side_effect=keys_then_quit(keys)):
             with mock.patch.object(tetris, "draw", side_effect=draw):
                 with mock.patch.object(tetris, "TerminalMode", self.NoTerminal):
                     with mock.patch.object(tetris.sys, "stdin") as stdin:

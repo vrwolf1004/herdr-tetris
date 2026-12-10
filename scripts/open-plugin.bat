@@ -20,7 +20,7 @@ exit /b 1
 
 :tui
 pushd "%~dp0.."
-python -X utf8 "src\tetris.py"
+python -X utf8 "src\extend\tetris.py"
 popd
 exit /b
 

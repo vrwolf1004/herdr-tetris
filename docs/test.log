@@ -1,0 +1,398 @@
+## 2026-12-10 테스트 실행 (core/extend 정리 후)
+
+- 대상: herdr-tetris (브랜치 main, 작업 트리 기준)
+- 테스트 명령: `python -m unittest discover -s tests -v` (docs/testing.md 10행)
+- 기타 검사: `herdr-app check herdr-app/mods/herdr-tetris`, `node --check` (JS 9개를 .mjs 사본으로 복사해 ESM 문법 검사), 진입점 `--help`
+- 확인 환경 두 가지: (1) 실제 환경 = 현재 herdr-dock-grid (`herdr plugin list` 가 가리키는 폴더). (2) 검증용 = herdr-dock-grid 의 예전 평평한 구조(src/dock_layout.py, src/herdr_api.py) 스냅샷을 `HERDR_BIN_PATH` 로 가짜 herdr 를 띄워 가리킨 환경. (2) 는 코드 확인용이며 실제 설치 상태가 아니다.
+
+### 항목별 결과
+
+| 항목 | 명령 | 결과 |
+|---|---|---|
+| 단위 테스트 (실제 환경) | unittest discover | 실패: 253 실행, ERROR 2 (test_plugin, test_running_marker) |
+| 단위 테스트 (검증 환경) | 위와 같음, HERDR_BIN_PATH=가짜 herdr | 통과: 269 실행, OK |
+| herdr-app check | `herdr-app check herdr-app/mods/herdr-tetris` | 통과 (check passed) |
+| node --check | core.js, main.js, ladder.js, minesweeper.js, snake.js | 통과 5/5 (ESM 문법) |
+| 진입점 --help (검증 환경) | `python src/extend/plugin.py --help` | 통과 (exit 0) |
+| 진입점 --help (실제 환경) | `python src/extend/plugin.py --help` | 실패: ModuleNotFoundError |
+| 게임 진입점 --help | `python src/extend/tetris.py --help` | 통과 (exit 0) |
+| 터미널 없이 실행 | `python src/extend/tetris.py < /dev/null` | 미완료: 응답 없이 120초 넘게 대기. 원인 미확인 (아래 참고) |
+
+### 실패 원인과 위치
+
+1. test_plugin, test_running_marker (실제 환경): `ModuleNotFoundError: No module named 'dock_layout'`.
+   - 발생 위치: `src/extend/plugin.py:45` (`import dock_layout as dock`), 테스트 import 는 `tests/test_plugin.py:11`, `tests/test_running_marker.py:11`.
+   - 원인: 현재 herdr-dock-grid 는 `dock_layout` 을 `src/core/` 에 두고, `src/core/dock_layout.py` 는 `from extend import herdr_api` 를 쓴다. 이 저장소의 `core`/`extend` 패키지와 이름이 겹쳐 dock-grid 쪽 import 가 맞지 않는다. 코드는 고치지 않았다.
+   - 검증 환경에서는 같은 이름 충돌이 없어 269개가 모두 통과한다.
+2. 터미널 없이 실행 (`< /dev/null`): 응답이 없었다. 명령 종료 확인을 위해 프로세스를 강제 종료하려 했으나 실행 권한이 거부되어 중단했다. 프로세스는 남아 있을 수 있다 (python.exe, `tetris` 명령줄). 원인은 확인하지 못했다. 가능성: 입력이 파일 끝(EOF)일 때 TTY 확인 뒤 키 입력 루프가 계속 도는 경우. 확인 필요.
+
+### 비고
+- 실제 환경의 실패는 herdr-tetris 코드가 아니라 dock-grid 의 구조 변경과 패키지 이름 충돌에서 온다.
+- 검증 환경 결과는 코드 자체가 동작하는지 보기 위한 것이며, 실제 herdr 설치에서 통과한 것이 아니다.
+
+## 2026-12-10 키 동작 점검
+
+- 대상: herdr-tetris (TUI: src/extend/tetris.py, GUI: herdr-app/mods/herdr-tetris/main.js)
+- 방법: TUI 는 `play()` 의 키 입력(`read_key`)을 대본으로 바꿔 실제 처리 함수를 돌렸다 (화면 출력은 막음). 대본 실행 스크립트는 작업 환경(scratchpad)에 두었고 저장소는 건드리지 않았다. GUI 는 `on_key_down` 분기를 코드로 읽었다. 실제 키 입력은 하지 않았다.
+- 관련 기존 테스트: `python -m unittest tests.test_quit_confirm tests.test_tetris_view` → OK
+
+### 항목별 결과
+
+| 항목 | TUI | GUI |
+|---|---|---|
+| (1) Ctrl+Q → 확인, y 종료, 다른 키 취소 | 통과. 스크립트: `ctrl+q,y`→종료, `ctrl+q,n,1`→`1` 반환(계속), `ctrl+q,x,y`→`y` 는 게임 키로 처리되어 종료하지 않음. 근거: tetris.py:47, 164-170(confirm_quit), 411-415(play) | 통과(코드). main.js:263 `ctrl-q` → `askClose()`. 확인 창의 응답은 host 가 처리하므로 실행 미검증 |
+| (2) Ctrl+H 로 도움말 열림, 닫히지 않음 | 해당 없음. TUI 에는 도움말 창이 없다. Ctrl+H(``)는 `backspace` 로 바뀌고 아무 동작도 하지 않음(스크립트: `backspace,1`→`1`). SPECIAL_KEYS 는 tetris.py:41-47 | 통과(코드). main.js:265 열기(`helpOpen = true`), main.js:264 는 도움말이 열린 동안 Esc 말고는 모두 무시하므로 Ctrl+H 로 닫히지 않음 |
+| (3) Esc 는 도움말·대화상자·목록만 닫음 | 통과. Esc 단독은 아무 동작도 하지 않음. 근거: tetris.py:202-209(posix 에서 None 반환), Windows 는 `` 를 받지만 play() 에 분기가 없음(스크립트: `esc,1`→`1`). 창이나 프로그램을 닫는 경로 없음 | 통과(코드). main.js:264 는 도움말이 열린 때만 Esc 를 처리. `closeOverlay` 는 import 하지 않음(main.js 참조 0건) |
+| (4) GUI ✕ 버튼과 Ctrl+Q 가 같은 확인 창 | 해당 없음(TUI) | 통과(코드). ✕: main.js:187 → `askClose()`, Ctrl+Q: main.js:263 → `askClose()`. 같은 함수(main.js:39) |
+| Ctrl+C | **실패.** Ctrl+C 는 확인 없이 바로 종료한다. 근거: tetris.py:46 `"": "interrupt"`, play() 에서 `interrupt` → `"quit"` (스크립트: `interrupt`→종료). 기준 "Ctrl+C 로 종료하지 않음"과 다르다 | 해당 없음 |
+
+### 판정
+
+- 통과: TUI (1), GUI (1)(4) 코드 확인, TUI (3), GUI (3) 코드 확인.
+- 실패: Ctrl+C 로 TUI 가 확인 없이 종료한다 (tetris.py:46, 409-410). 기준과 다르다. 코드를 고치지 않았다.
+- 해당 없음: TUI 의 (2), (4).
+
+### 미검증 (직접 눌러 확인 필요)
+
+- GUI: 실제 Ctrl+Q 입력이 창에 전달되는지, 확인 창에서 Enter/Esc 가 어떻게 동작하는지, ✕ 클릭, 도움말 패널의 화면 표시.
+- TUI (Windows): msvcrt 로 Esc 와 Ctrl+C 가 실제로 어떻게 들어오는지 (``, ``).
+- TUI (POSIX): 단독 Esc 가 방향키 시퀀스와 구분되는지 (tetris.py:202-209).
+
+## 2026-12-10 문제 수정과 재테스트
+
+### 수정 1: 터미널 없이 실행하면 응답 없이 대기 (herdr-tetris)
+- 원인: `sys.stdin.isatty()` 로 터미널을 확인했다. Windows 에서는 `NUL`(= `/dev/null`) 도 `isatty()` 가 True 를 돌려준다. 그래서 확인을 통과하고 게임이 시작되어 키 입력(msvcrt)을 기다렸다. 확인: `GetConsoleMode` 가 NUL 에서 실패함(False).
+- 고친 파일: `src/extend/tetris.py` — `stdin_is_console()` 추가 (`isatty()` 뒤에 Windows 에서 `GetConsoleMode` 로 콘솔인지 확인), `main()` 이 이 함수를 쓴다. 실제 파일이 아닌 stdin(테스트의 가짜 객체, `fileno()` 가 정수가 아님)은 `isatty()` 결과를 그대로 쓴다.
+- 추가한 테스트: `tests/test_tty_check.py` — `os.devnull` 을 stdin 으로 두면 `stdin_is_console()` 이 False 여야 한다.
+- 재테스트:
+  - 터미널 없이 실행 `python src/extend/tetris.py < /dev/null` → "터미널에서 직접 실행해 주세요." 출력, 종료 코드 1 (응답 없음 해결)
+  - 단위 테스트 `python -m unittest discover -s tests` → 254 실행 중 ERROR 2 (처음에 확인 함수를 바꿨을 때 가짜 stdin 테스트 13개가 깨졌으나, 가짜 객체를 위한 분기를 넣어 되돌렸다)
+  - 그 2개는 아래 수정 2 에서 해결
+
+### 수정 2: import 실패 (dock_layout, herdr_api) — dock-grid 패키지 이름 수정 후 재확인
+- dock-grid 의 패키지가 `dockgrid_core`, `dockgrid_extend` 로 바뀌어 있었다 (확인: `dockgrid_core.dock_layout`, `dockgrid_extend.herdr_api` import 성공).
+- 고친 파일:
+  - `src/extend/plugin.py:45-46`: `from dockgrid_core import dock_layout as dock`, `from dockgrid_extend import herdr_api`
+- 재테스트 (실제 환경, 가짜 herdr 없음): `python -m unittest discover -s tests` → 270 실행, OK
+- `herdr-app check herdr-app/mods/herdr-tetris` → passed
+
+### 남은 것
+- 수정 1 이전에 터미널 없이 실행한 명령이 남긴 python.exe 프로세스 3개는 이 세션에서 종료하지 못했다 (권한 거부). 필요하면 직접 종료한다.
+
+## 2026-12-10 미완료 항목 처리 (herdr-tetris)
+
+### 남은 python.exe 프로세스
+- 확인: 명령줄 `python.exe -X utf8 src/extend/tetris.py`, 부모 PID 3744, 시작 8:35 PM. 수정 전 터미널 없는 실행 명령이 남긴 것이다. 다른 python.exe 2개(PID 26520, 25148)는 이미 종료되어 있었다.
+- 조치: `taskkill /PID 15956 /F` → "프로세스가 종료되었습니다". 이후 `tasklist` 에 python.exe 없음.
+- 권한 거부 없이 종료되었다.
+
+### 터미널 없이 실행 재확인 (수정 후)
+- A) `python src/extend/tetris.py < /dev/null` → "터미널에서 직접 실행해 주세요.", 종료 코드 1, 즉시 종료
+- B) 빈 파이프 (`printf '' | python ...`) → 같은 메시지, 종료 코드 1
+- C) `cmd /c "python src\extend	etris.py < NUL"` → 같은 메시지, 종료 코드 1
+- 세 경우 모두 대기하지 않았다 (timeout 20 초 안에 종료).
+
+### 단위 테스트 재확인
+- `python -m unittest discover -s tests` → 270 실행, OK (앞선 수정 내용과 같은 코드 상태)
+
+## 2026-12-10 Ctrl+C 종료 제거에 맞춘 테스트 수정 (herdr-tetris)
+
+- 배경: src/extend/tetris.py 에서 "" 매핑과 interrupt 로 끝내는 분기가 이미 없다 (코드 확인: src 에 interrupt 없음,  없음). 테스트가 루프를 끝내려고 "interrupt" 를 보내 멈췄다.
+- 수정 방식: 루프를 끝내는 키를 Ctrl+Q 다음 y 로 바꿨다. 키가 떨어졌을 때의 기본 키도 "ctrl+q", "y" 를 번갈아 주는 순환(itertools.cycle)으로 바꿨다 (확인 질문의 y 까지 소비되도록).
+- 고친 파일:
+  - tests/test_ladder_view.py: 대본 기본 키, test_q_and_interrupt_quit → test_q_and_ctrl_q_quit, 대본의 interrupt → ctrl+q, y
+  - tests/test_minesweeper_view.py: 같은 방식
+  - tests/test_snake_view.py: 같은 방식
+  - tests/test_tetris_view.py: 대본 기본 키, test_q_is_text_on_monitor_and_interrupt_quits → ..._and_ctrl_q_quits
+  - tests/test_switch_keys.py: FakeKeys 기본 키, run_main 대본
+  - tests/test_number_keys_switch.py: FakeKeys 기본 키
+  - tests/test_quit_confirm.py: test_ctrl_c_still_quits 제거 → 대신
+    - test_ctrl_c_at_the_question_is_a_cancel: 확인 질문에서 Ctrl+C()는 다른 키와 같아 취소
+    - test_ctrl_c_on_the_game_screen_does_nothing: 게임 화면에서 Ctrl+C 뒤 "1" 을 주면 "1" 이 반환됨 (Ctrl+C 는 아무 일도 하지 않음)
+  - 나머지 Ctrl+Q 확인 테스트(test_y_confirms_quit, test_other_key_cancels, test_ladder_cancel_keeps_playing_then_y_quits, test_monitor_ctrl_q_then_cancel_does_not_quit)는 그대로
+- 결과 (제한 시간 60초, `timeout 60 python -X utf8 -m unittest discover -s tests`):
+  - 271 실행, OK, 0.57초 (멈춤 없음)
+  - 이전 270 에서 1개 줄고 2개 늘었다 (test_ctrl_c_still_quits 1개 → 두 테스트)
+
+## 2026-12-10 전체 테스트 실행
+
+- 실행 명령:
+  - Python: `timeout 120 python -X utf8 -m unittest discover -s tests`
+  - herdr-app 모드: `herdr-app check <mods 경로>`
+  - JS: `node --check` (ESM 문법: 각 파일을 .mjs 사본으로 복사해 검사)
+  - Rust: 해당 없음 (Cargo.toml 없음)
+- 기준: 작업 트리의 현재 코드, 실제 환경 (가짜 herdr 없음)
+
+### 결과
+
+| 항목 | 명령 | 결과 |
+|---|---|---|
+| Python 단위 테스트 | unittest discover (timeout 120) | 통과: 271 실행, OK, 1.32초 |
+| herdr-app check | `herdr-app check herdr-app/mods/herdr-tetris` | 통과 (check passed) |
+| node --check | core.js, main.js, ladder.js, minesweeper.js, snake.js | 통과 5/5 |
+| Rust | cargo test | 해당 없음 |
+
+- 실패: 없음.
+
+## 2026-12-10 문서 업데이트 (현재 상태 반영)
+
+### 기준
+- 파일 구조: 옛 경로 `src/xxx.py` → 새 경로. 게임 규칙(`game.py`)은 `src/core/`, 나머지(`tetris.py`, `monitor.py`, `plugin.py`, `i18n.py`, `ladder.py`, `snake.py`, `minesweeper.py`, `sysmetrics.py`)는 `src/extend/`.
+- 줄 번호: 파일 줄 번호가 이미 어긋나 있어 `path:줄` 은 파일 경로만 남겼다 (정확한 위치는 함수 이름으로 찾는다). `tests/...py:줄` 도 같은 방식.
+- 키: 종료는 `Ctrl+Q`(y 확인). `Ctrl+C` 는 종료하지 않음. 게임 화면의 `Q` 는 아직 바로 종료하는 코드가 남아 있어 "알려진 차이"로 적었다.
+- 버전: 문서에는 플러그인 버전이 없다 (`herdr 0.9.0`, `herdr 0.9.4` 는 herdr 자체 버전). 매니페스트 0.7.7 과 어긋나는 곳 없음.
+- 역사 기록(todo.md 의 완료 항목, 릴리스 노트)은 건드리지 않았다.
+
+### 고친 파일
+- README.md, README.ko.md: 화면 전환 키를 `Ctrl+T` (herdr 창에서는 `F1`)로
+- docs/rules.md, docs/rules.ko.md: 파일 경로, 종료 키(`Ctrl+Q`와 `y`), 게임 오버 문구의 `Q` 차이
+- docs/status.md, docs/status.ko.md: 종료 표와 항목(`Ctrl+Q`, Ctrl+C 는 종료하지 않음), 파일 경로
+- docs/structure.md, docs/structure.ko.md: 특수 키(Ctrl+C 매핑 없음), 종료 경로, 파일 경로
+- docs/testing.md, docs/testing.ko.md: 테스트 종료 키(Ctrl+Q와 y), Ctrl+C 테스트 설명, 파일 경로
+- docs/usage.md, docs/usage.ko.md: 게임 오버 문구의 종료 키, 파일 경로
+
+### 확인
+- 옛 경로(`src/game.py` 등)와 `path:줄` 형식이 README/docs 에 남지 않았다 (todo.md 제외).
+- 남은 `Ctrl+C` 표기는 모두 "종료하지 않음" 설명이다.
+
+## 2026-12-10 운영체제별 문서 정리
+
+### 기준
+- 명령: `herdr-plugin.toml` 과 같이 Windows 는 `python`, Linux/macOS 는 `python3`. 코드 블록의 실행 예시는 OS 별 두 줄로 나눴다 (`# Windows` / `# Linux / macOS`).
+- 키: 확인 방식을 "확인"(단위 테스트나 Windows 실행), "코드"(소스만 읽음), "미검증"(그 시스템에서 확인하지 않음)으로 구분해 적었다.
+- 코드는 고치지 않았다.
+
+### 코드에서 확인한 OS 차이
+- tetris POSIX: `TerminalMode` 가 ISIG 를 끄지 않아 Ctrl+C 가 SIGINT 로 전달되고 KeyboardInterrupt 로 끝난다 (처리 없음). Windows 는 `` 을 키로 받아 무시한다. 기준("Ctrl+C 로 종료하지 않음")과 POSIX 에서 다르다 → 문서에 "미검증 + 기준과 다름"으로 적었다.
+- timekit: POSIX 는 ISIG 를 꺼서 Ctrl+C 를 키로 받는다. Windows Backspace 는 `` 이라 Ctrl+H 와 같은 코드다 (입력 줄 밖에서는 도움말이 열린다, msvcrt 동작에 근거한 코드 읽기).
+- GUI: gpui-kit 설명에 따르면 플랫폼 수식키는 `cmd` 로 표기되고, Ctrl 은 모든 OS 에서 `ctrl-` 이다. macOS 에서도 Ctrl 을 쓴다 (실행 미검증).
+- Ctrl+T(tetris): macOS 에서 SIGINFO 로 가로챌 수 있다 (기존 문서의 미검증 항목 유지).
+
+### 고친 파일
+- herdr-tetris/README.md, README.ko.md: 직접 실행 명령을 Windows / Linux·macOS 로 나눔
+- herdr-tetris/docs/status.md, status.ko.md, testing.md, testing.ko.md, usage.md, usage.ko.md: 실행 예시를 OS 별로 나눔
+- herdr-tetris/docs/usage.md, usage.ko.md: "운영체제별 차이" 절 추가
+- herdr-timekit/docs/development.md: 실행 예시를 OS 별로 나눔
+- herdr-timekit/docs/usage.md, usage.ko.md: 실행 예시를 OS 별로 나눔, "운영체제별 차이" 절 추가
+
+### 다른 저장소 (herdr-dock-grid) 에서 고친 파일
+- README.de.md, README.es.md, README.fr.md, README.ja.md: 51-52행. "자기 복사본 src/dock_layout.py" 설명을 현재 구조로 바꿈 (`dockgrid_core.dock_layout`, `dockgrid_extend.herdr_api` 를 링크된 `src/` 에서 가져온다, 자기 복사본은 없다, 링크되지 않으면 플러그인이 안내와 함께 종료한다). 1·15행의 `dockgrid_core/dock_layout.py` 표기는 원래 맞았다.
+- 참고: dock-grid 의 README 파일들은 이 작업 전부터 수정 상태(M)였다. 이 작업은 그 위에 두 줄씩만 바꿨다.
+
+### 확인
+- README/docs 에 남은 옛 `python src/...` 단독 예시: 없음 (fence 안과 README 인라인 모두 OS 별 표기).
+- `src/dock_layout.py` 표기: dock-grid 의 네 README 에서 0건.
+- 키 확인 결과: 단위 테스트로 확인된 항목만 "확인"으로 적었다. 나머지는 코드 읽기나 미검증으로 표시했다.
+
+## 2026-12-10 재테스트 회차 (인트로 위치 정리 후)
+
+- 명령:
+  - 단위 테스트: `timeout 120 python -X utf8 -m unittest discover -s tests`
+  - herdr-app 모드: `herdr-app check <mods 경로>`
+  - 인트로 실행: `timeout 10 python -X utf8 src/extend/intro.py < /dev/null` (exit 124 또는 0 이면 정상)
+
+### 항목별 결과
+| 항목 | 결과 |
+|---|---|
+| 단위 테스트 | 통과: 271 실행, OK (1.15초) |
+| herdr-app check (`herdr-app/mods/herdr-tetris`) | 통과 (check passed) |
+| 인트로 `src/extend/intro.py` | 해당 없음: herdr-tetris 에는 인트로 파일이 없다 (`src` 아래 intro*.py 0개). 실행하지 않음 |
+
+### 비고
+- 이 저장소의 코드는 이번 회차에 바뀌지 않았다.
+
+## 2026-12-10 회차 (인트로 정정 후 재테스트)
+
+- 명령:
+  - 단위 테스트: `timeout 120 python -X utf8 -m unittest discover -s tests`
+  - herdr-app 모드: `herdr-app check herdr-app/mods/herdr-tetris`
+  - 인트로: `timeout 10 python -X utf8 src/extend/intro.py < /dev/null` (exit 124 또는 0 이면 정상)
+
+### 항목별 결과
+| 항목 | 결과 |
+|---|---|
+| 단위 테스트 | 통과: 271 실행, OK (0.63초) |
+| herdr-app check | 통과 (check passed) |
+| 인트로 | 해당 없음: `src` 아래 intro*.py 가 없다 |
+
+- 실패: 없음.
+
+## 2026-12-11 mod 구조 맞춤 (herdr-app/mods → mods/)
+
+### 기준
+- herdr-ai-feedbag 의 `mods/herdr-ai-feedbag/` 구조를 따랐다: `mod.json`(place none, overlay kind window 와 key 와 width/height, palette), `main.js`, `core.js`, `RECIPE.md`, `preview.png`, `gpui-kit.d.ts`, `jsconfig.json`.
+
+### 옮긴 파일 (`herdr-app/mods/herdr-tetris/` → `mods/herdr-tetris/`)
+- git mv (추적 파일): `main.js`, `ladder.js`, `minesweeper.js`, `snake.js`, `mod.json`
+- mv (추적하지 않는 파일): `core.js`, `gpui-kit.d.ts`, `jsconfig.json`
+- 빈 `herdr-app/` 폴더 삭제.
+- 아이콘 파일: 원래 없었다 (tetris 는 아이콘을 쓰지 않는다). 옮기지 않음.
+
+### 바꾼 파일
+- `mods/herdr-tetris/mod.json`: overlay 를 `{ kind: "window", key: "herdr-tetris", width: 560, height: 420 }` 로 (이전 popup, key 없음). place none, title, palette 는 그대로.
+- `mods/herdr-tetris/RECIPE.md` (새로 작성): ai-feedbag 양식 (설명, 보이는 것, 동작, 만든 방법, 주의, 완료 기준). 코드에서 확인한 키와 명령만 적었다 (F1, 1~4, Ctrl+H, Esc, Ctrl+Q 와 ✕, 모니터 명령 status/logs/clear/game, 알 수 없는 명령은 `command not found: <단어>`).
+- `mods/herdr-tetris/preview.png` (새로 작성): 1600x1000 cover. 좌측에 실제 창을 캡처해 자른 패널(`herdr-app shot` 프레임에서 창 영역만 잘라 1.5배 확대), 우측에 제목, 설명, 태그. 캡처 가능했음.
+- `.gitignore`: `herdr-app/**`, `herdr-app/mods/*/...` 를 `mods/*/gpui-kit.d.ts`, `mods/*/jsconfig.json` 으로.
+- 참조 경로: `herdr-plugin.toml` 과 `scripts/open-plugin.bat` 은 mod 이름(`mod.open --name herdr-tetris`)만 써서 바꿀 곳이 없었다. 저장소 문서에도 `herdr-app/mods` 경로 언급이 없었다.
+- herdr-app 쪽 연결 (저장소 밖): `~/.config/herdr-app/mods/herdr-tetris` 심볼릭 링크를 `/c/work/app/herdr-tetris/herdr-app/mods/herdr-tetris` 에서 `/c/work/app/herdr-tetris/mods/herdr-tetris` 로 바꿨다 (이전 링크는 옮긴 뒤 끊어지는 상태였다).
+
+### 결과 (2026-12-11)
+| 항목 | 명령 | 결과 |
+|---|---|---|
+| 단위 테스트 | `timeout 120 python -X utf8 -m unittest discover -s tests` | 통과: 271 실행, OK (0.47초) |
+| herdr-app check | `herdr-app check mods/herdr-tetris` | 통과 (check passed) |
+| 모드 로드 확인 | 심볼릭 링크로 `mod.json` 이 보이는지 | 통과 |
+| 창 열기 | `herdr-app do mod.open --name herdr-tetris` | 통과 (`ok: true`), 창 캡처로 표시 확인 |
+
+- 실패: 없음.
+- 확인하지 않은 것: 키 입력과 게임 동작은 이번 회차에서 직접 누르지 않았다 (RECIPE 의 키 설명은 소스 읽기 기준).
+
+## 2026-12-11 F1 전환에 맞춘 창 크기와 캡처 (herdr-tetris)
+
+### 바꾼 내용 (mods/herdr-tetris/)
+- `main.js`: 창 크기를 화면에 따라 정함. 모니터 440x420, 게임 560x600 (`MONITOR_SIZE`, `GAME_SIZE`). 같은 key(`herdr-tetris`)로 `openOverlay` 를 다시 호출해 창을 교체한다 (`reopenAt`).
+- 화면과 마지막 게임은 공용 상태(`shared`/`setShared`, 키 `herdr-tetris.screen`, `herdr-tetris.lastGame`)에 둔다. 다시 열 때 `props.screen` 으로 화면을 넘기고, 팔레트로 열면 저장된 화면을 읽는다. 저장된 화면이 게임인데 팔레트 기본 크기로 열렸으면 한 번 맞춰 다시 연다.
+- F1, 모니터의 `game`/`ladder`/`snake`/`mine` 명령은 모두 `go()` 를 거친다. 모니터와 게임 사이를 옮기면 창 크기가 바뀐다 (1~4 로 게임끼리 옮길 때는 크기가 그대로).
+- 창이 열린 뒤 키 입력을 받도록 `handle.focus()` 를 `init` 의 task 에서 호출하고, 왼쪽 마우스 누름에도 포커스를 준다 (`on_mouse_down`).
+- `mod.json`: 기본 크기를 모니터 크기 440x420 으로 맞춤.
+- `RECIPE.md`: 창 크기와 상태 유지 설명을 바꿈.
+
+### 크기 결정 근거
+- 모니터 440x420: 화면에서 확인. 360 높이는 명령 입력줄이 잘렸고, 420 에서 제목, 서비스 행 7줄, 로그, 입력줄이 모두 보였다.
+- 게임 560x600: 확인하지 못함. 게임 상자가 350x418 이라 제목, 점수, 조작 안내를 더하면 약 540 px 이 필요하다고 보고 여유를 둔 값. 게임 화면은 캡처하지 못해 미검증.
+
+### 캡처 결과
+- `screenshot-before.png` (모니터 화면, F1 누르기 전): 저장함. 창 영역을 잘라 430x412.
+- `screenshot-after.png` (게임 화면, F1 누른 뒤): **만들지 못함.** 이유: 키 입력이 창(오버레이)으로 전달되지 않았다. herdr 창을 활성화해도 키가 창으로 가지 않았고, 창 안을 클릭하면 창이 끌려갔다. herdr-app 에는 키를 창으로 보내는 명령이 없다 (`herdr-app commands`). 그래서 F1 전후 캡처를 만들 수 없었다.
+- `preview.png`: 전후 캡처가 없어서 새로 만들지 않았다. 이전 cover 그대로 둔다.
+
+### 이 회차에서 생긴 부작용 (확인 필요)
+- 키 입력 시험(`abc` 를 `herdr-app` 창에 보냄)이 창이 아니라 다른 에이전트(dev4)의 터미널 입력줄로 들어갔다. dev4 프롬프트에 글자가 남아 있을 수 있다. 이 터미널에는 더 이상 키를 보내지 않았다. 확인 후 지워 달라.
+- 클릭 시험으로 창이 한 번 끌려가 위치가 바뀌었다.
+- 앞선 회차의 `~/.config/herdr-app/mods/herdr-tetris` 는 심볼릭 링크가 아니라 복사본이었다 (Git Bash `ln -s` 가 복사로 대체). 복사본을 지우고 디렉터리 정션(`New-Item -ItemType Junction`)으로 다시 만들었다. `mod.json` 이 repo 와 같은 값으로 보인다.
+
+### 결과 (2026-12-11)
+| 항목 | 명령 | 결과 |
+|---|---|---|
+| 단위 테스트 | `timeout 120 python -X utf8 -m unittest discover -s tests` | 통과: 271 실행, OK (0.49초) |
+| herdr-app check | `herdr-app check mods/herdr-tetris` | 통과 (check passed) |
+| 모니터 캡처 | `herdr-app shot` 후 창 영역 잘라 저장 | 통과: screenshot-before.png |
+| 게임 캡처 (F1 후) | F1 키 전달 | 실패: 키가 오버레이로 전달되지 않음 (위 사유) |
+| preview.png 갱신 | 전후 캡처 필요 | 미작성 (캡처 불가) |
+- 실패: 키 전달 (F1 후 캡처). 원인: 오버레이에 키보드 포커스가 옮겨가지 않음. 코드 위치: `main.js` 의 `init` (포커스 task)와 `on_mouse_down`. 코드는 고치지 않았다.
+
+## 2026-12-11 창 중복 확인 (herdr-tetris)
+
+### 보고
+- 사용자: herdr-tetris 창이 2개 뜬다. 의심 원인: F1 전환의 `openOverlay`(main.js `reopenAt`, key `herdr-tetris`)와 `mod.open` 으로 연 창이 따로 남는 것.
+
+### 확인한 것 (herdr-app status 와 shot)
+| 확인 | 방법 | 결과 |
+|---|---|---|
+| 기존 창이 있을 때 `mod.open` 두 번 | `herdr-app do mod.open --name herdr-tetris` 2회, 사이 3초 | 창 1개 보임. status overlays `['herdr-tetris']` 유지 (같은 key 로 교체됨) |
+| 크기가 다른 창 교체 | `mod.open` (mod.json 440x420) 뒤 init 이 게임 상태를 보고 560x600 으로 다시 염 | 440x420 창은 사라지고 560x600 창 1개만 보임 (교체됨) |
+| 모니터 창이 열린 상태 | 앞 회차의 440x420 창 캡처 | 창 1개 |
+| 모드 패널(pane) 중복 | `herdr-app ls` 에 herdr-tetris 모드 pane 없음 | 해당 없음 (앞 회차 option 3 의 pane 은 이미 없음) |
+
+### 원인 판단
+- 같은 key 로 열 때 기존 창이 교체되는 것을 확인했다 (두 경우 모두 창 1개). 키가 달라서 새 창이 되는 경우는 재현하지 못했다.
+- `herdr-app status` 의 `overlays` 는 key 단위로 보여서 같은 key 의 창이 둘이면 한 줄로 보인다. 그래서 창 수는 shot 으로 확인했다.
+- 재현하지 못했으므로 코드는 고치지 않았다.
+
+### 미확인
+- F1 키로 여는 경로는 키가 창에 전달되지 않아 이번에도 실행하지 못했다 (앞 회차 기록 참고). F1 이 만드는 두 번째 창이 실제로 생기는지는 키 입력으로 확인해야 한다.
+- 사용자가 본 두 번째 창이 어떤 것인지 (이전 버전의 창, 팝업, 또는 다른 모드) 알려주면 다시 확인한다.
+
+### 결과 (2026-12-11)
+| 항목 | 결과 |
+|---|---|
+| 같은 key 로 mod.open 두 번 | 통과: 창 1개 |
+| 크기 달라도 교체 | 통과: 창 1개 |
+| 중복 재현 | 재현 안 됨 |
+- 코드 변경: 없음.
+
+## 2026-12-11 dock 버튼 창 중복 수정 (herdr-tetris)
+
+### 원인
+- dock-grid `toggleMod` (herdr-app/mods/dock-grid/main.js 48행) 은 tetris 를 key `mod-win:herdr-tetris:<session>` 으로 열고, 창 id 를 shared `mod-open:herdr-tetris` 에 저장한다. dock-grid 는 props 를 넘기지 않는다.
+- tetris 는 열릴 때 저장된 화면이 게임이면 `reopenAt` 으로 창을 다시 연다 (main.js `init`). 그때 key 를 `herdr-tetris` 로 써서 dock 창과 key 가 달랐다 → 창이 2개.
+- `mod.open` 으로 열면 key 가 `herdr-tetris` 로 같아서 1개였다 (앞 회차 확인과 일치).
+
+### 고친 것 (tetris 만)
+- `main.js`: `herdrSession` 을 `herdr-app` 프로세스 시작 시각으로 읽는다 (dock-grid 의 `session` 과 같은 PowerShell 명령).
+- `reopenAt`: 현재 창의 id(`props().overlay`)가 shared `mod-open:herdr-tetris` 와 같으면 (dock 으로 연 창이면) key 를 `mod-win:herdr-tetris:<session>` 로 쓰고, 새 창 id 를 같은 shared 키에 다시 저장한다. 아니면 기존처럼 `herdr-tetris` key.
+- 저장된 화면 크기 맞춤은 세션을 읽은 뒤 실행한다 (`init` 의 task).
+- dock-grid 파일은 고치지 않았다.
+
+### 확인 (2026-12-11)
+| 항목 | 방법 | 결과 |
+|---|---|---|
+| dock 버튼 한 번 | dock 의 tetris 아이콘 클릭 | 창 1개 (560x600, 게임 화면). `herdr-app status` overlays `['herdr-tetris']` |
+| dock 버튼 두 번째 | 같은 아이콘 다시 클릭 | 창이 닫힘. overlays `[]`. 저장된 id 가 유효하다는 뜻 (dock 토글 정상) |
+| herdr-app check | `herdr-app check mods/herdr-tetris` | 통과 (check passed) |
+| 단위 테스트 | `timeout 120 python -X utf8 -m unittest discover -s tests` | 통과: 271 실행, OK |
+
+- 실패: 없음.
+- 미확인: F1 키 전환 뒤의 창 (키가 창에 전달되지 않아 실행 못 함). F1 이 같은 key 로 교체하는지는 이 경로에서 확인하지 못했다. 같은 함수(`reopenAt`)를 쓰므로 같은 규칙이 적용되지만 실행 확인은 필요하다.
+
+### dock-grid 에 필요한 변경 (보고만, 고치지 않음)
+- 필수 변경은 없다. tetris 가 dock 의 shared 키를 읽고 쓰는 방식으로 맞췄다.
+- 권장(선택): dock-grid 가 `openOverlay` 에 `props` 로 key 를 넘기면, tetris 가 세션을 추측하지 않고도 같은 key 를 쓸 수 있다. 지금은 tetris 가 dock-grid 의 세션 계산 방식(`herdr-app` 시작 시각)을 복사해 쓰므로, dock-grid 의 세션 계산이 바뀌면 이 연결이 깨진다.
+
+## 2026-12-11 dock 버튼으로 열면 모니터가 첫 화면 (herdr-tetris)
+
+### 바꾼 것 (mods/herdr-tetris/main.js)
+- `init`: 시작 화면을 `props().screen` 으로만 정한다. F1(`reopenAt`)으로 다시 연 창만 그 화면을 받고, 그 밖의 열기(dock 버튼, palette, mod.open)는 항상 `monitor` 로 시작한다. 공용 상태 `SCREEN_KEY` 는 시작 화면에 쓰지 않는다 (기록만 남는다).
+- 열 때의 크기 맞춤(reopen) 코드를 제거했다. 창은 `mod.json` 기본 크기(모니터 440x420)로 열리므로 dock 으로 열어도 크기가 바뀌지 않는다.
+- 마지막 게임(`LAST_GAME_KEY`)은 그대로 공용 상태에 두어 F1 이 돌아갈 게임을 기억한다.
+
+### 확인 (2026-12-11)
+| 항목 | 방법 | 결과 |
+|---|---|---|
+| 첫 화면 | dock 의 tetris 아이콘 클릭 (직전에 게임 화면으로 두었던 상태에서 창을 닫은 뒤) | 모니터 화면 (SYSTEM MONITOR). `dock_monitor_first.png` |
+| 창 개수 | `herdr-app status` overlays | `['herdr-tetris']` (1개), errors 없음 |
+| 창 크기 | 화면 확인 | 440x420 (모니터 크기) |
+| herdr-app check | `herdr-app check mods/herdr-tetris` | 통과 (check passed) |
+
+- 실패: 없음.
+- 미확인: F1 을 눌러 게임으로 간 뒤 닫고 다시 여는 것 (키 전달 불가). 코드상으로는 dock 으로 열면 항상 monitor 이다.
+
+## 2026-12-11 창 크기 문제 (dock 첫 열기 / F1 왕복) (herdr-tetris)
+
+### 원인 (코드와 화면으로 확인)
+- (b) dock 첫 열기 크기가 바뀜: dock-grid 의 `openOverlay` 호출은 width/height 를 넘기지 않는다. 그래서 herdr 가 창을 내용 크기로 연다. tetris 렌더 루트는 `size_full()` 이라 내용 크기가 정해지지 않았고, 첫 화면(모니터)이 약 618x497 로 열렸다 (`shot` 으로 확인, 창 위치 x 652~1270, y 268~765).
+- 자동 reopenAt 호출: 현재 코드에서 `reopenAt` 은 `go()` 에서만 불린다 (F1, 모니터의 game/ladder/snake/mine 명령, 숫자 키 1~4). `init` 과 타이머에서는 부르지 않는다 (grep 확인). `init` 에서 `go()` 도 없다.
+- (a) F1 왕복 후 모니터 크기: 키 입력을 창에 보낼 수 없어 재현하지 못했다. 코드상 F1 은 `reopenAt` 으로 명시 크기(440x420)를 넘기지만, 렌더 루트가 `size_full()` 이라 창 크기가 내용에 따라 달라질 수 있었다.
+
+### 고친 것 (mods/herdr-tetris/main.js)
+- 렌더 루트를 `.w(size.width).h(size.height)` 로 바꿨다. `size` 는 `this.screen` 에 따라 MONITOR_SIZE(440x420) 또는 GAME_SIZE(560x600). 창의 내용 크기가 항상 화면 크기가 되므로 dock 으로 열어도, F1 으로 열어도 같은 크기다.
+- 나머지 열기 경로(dock, palette, mod.open)는 시작 화면이 monitor 이므로 440x420 으로 열린다.
+
+### 확인 (2026-12-11)
+| 항목 | 방법 | 결과 |
+|---|---|---|
+| dock 첫 열기 (수정 후) | dock 아이콘 (닫은 뒤 다시 열기) | 모니터 화면. 창 약 440x420 (x 741~1181, y 307~727). `size_open2.png` |
+| 수정 전 dock 첫 열기 | 같은 방법 | 약 618x497 (`size_open1c.png`) |
+| 창 개수 | `herdr-app status` overlays | `['herdr-tetris']` (1개). shot 에서도 창 1개 |
+| herdr-app check | `herdr-app check mods/herdr-tetris` | 통과 |
+| 단위 테스트 | `timeout 120 python -X utf8 -m unittest discover -s tests` | 통과: 271 실행, OK |
+
+- 미확인: (a) F1 으로 게임에 들어갔다가 F1 으로 모니터로 돌아오는 경로의 크기. 키 입력을 창에 보낼 수 없어 측정하지 못했다. 다만 monitor 와 game 모두 렌더 루트 크기와 명시 크기가 같아졌으므로, 그 경로도 440x420 이 되어야 한다. 실제 F1 키로 확인이 필요하다.
+- dock 버튼은 닫힌 뒤 저장된 id 가 남아 있으면 첫 클릭이 열지 않고 닫기만 할 수 있다 (dock-grid `toggleMod` 동작). 이번 확인에서도 한 번 그랬다. dock-grid 쪽 동작이므로 여기서는 고치지 않았다.
+
+## 2026-12-11 모니터 폭 600 (herdr-tetris)
+
+### 바꾼 것
+- `MONITOR_SIZE`: 440 → 520 → 600 (높이 420 유지). `mod.json` 기본 폭도 600 으로 맞춤.
+- 시작 화면 결정: F1 이 만든 창만 시작 화면을 받는다. 키 `props` 는 키(window key)별로 기억되어, dock 이 같은 key 로 열면 이전 F1 의 `screen: tetris` 가 되살아나 게임 화면이 열렸다 (확인: dock 으로 열었는데 게임 560x600 이 열림). 그래서 F1 이 보내는 화면은 공용 상태 `herdr-tetris.pending` 으로 넘기고, `init` 이 한 번 읽고 지운다. dock, palette, mod.open 은 항상 monitor 로 시작한다.
+
+### 확인 (2026-12-11)
+| 항목 | 방법 | 결과 |
+|---|---|---|
+| 처음 열기 (dock) | dock 의 tetris 아이콘 클릭 | 모니터 화면. 창 약 600x420 (x 661~1261, y 307~727). `herdr-app status` overlays `['herdr-tetris']` (1개) |
+| herdr-app check | `herdr-app check mods/herdr-tetris` | 통과 |
+| 단위 테스트 | `timeout 120 python -X utf8 -m unittest discover -s tests` | 통과: 271 실행, OK |
+| F1 으로 모니터로 돌아온 뒤 | 키 입력 필요 | 미확인: 키가 창에 전달되지 않아 실행하지 못했다. 코드상 `reopenAt("monitor")` 가 `MONITOR_SIZE`(600x420) 와 루트 크기를 함께 쓰므로 같은 크기여야 한다 |
+
+- 실패: 없음. F1 왕복은 미확인.
+- 부작용(확인 필요): 점검 중 실수로 herdr-talk 채팅 창이 한 번 열렸고 닫았다. 채팅 터미널이 남았을 수 있다 (talk 팀 작업 범위). dock 아이콘 좌표가 바뀐 적이 있어 클릭 위치가 어긋난 경우가 있었다.

@@ -7,8 +7,8 @@ from collections import deque
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-import snake  # noqa: E402
-from snake import FOOD_SCORE, HEIGHT, KEY_DIRECTIONS, MIN_SECONDS, WIDTH, Snake  # noqa: E402
+from extend import snake  # noqa: E402
+from extend.snake import FOOD_SCORE, HEIGHT, KEY_DIRECTIONS, MIN_SECONDS, WIDTH, Snake  # noqa: E402
 
 ANSI = re.compile(chr(27) + r"\[[0-9;]*m")
 

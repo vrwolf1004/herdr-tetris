@@ -16,14 +16,14 @@ id = "start"
 title = "tetris: start game in dock"
 platforms = ["linux", "macos"]
 contexts = ["global"]
-command = ["python3", "-X", "utf8", "src/plugin.py", "start"]
+command = ["python3", "-X", "utf8", "src/extend/plugin.py", "start"]
 
 [[actions]]
 id = "stop"
 title = "tetris: stop game and hide dock pane"
 platforms = ["linux", "macos"]
 contexts = ["global"]
-command = ["python3", "-X", "utf8", "src/plugin.py", "stop"]
+command = ["python3", "-X", "utf8", "src/extend/plugin.py", "stop"]
 
 # ---------------------------------------------------------------- Windows
 
@@ -32,11 +32,11 @@ id = "start-windows"
 title = "tetris: start game in dock"
 platforms = ["windows"]
 contexts = ["global"]
-command = ["python", "-X", "utf8", "src/plugin.py", "start"]
+command = ["python", "-X", "utf8", "src/extend/plugin.py", "start"]
 
 [[actions]]
 id = "stop-windows"
 title = "tetris: stop game and hide dock pane"
 platforms = ["windows"]
 contexts = ["global"]
-command = ["python", "-X", "utf8", "src/plugin.py", "stop"]
+command = ["python", "-X", "utf8", "src/extend/plugin.py", "stop"]

@@ -4,7 +4,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-from sysmetrics import (  # noqa: E402
+from extend.sysmetrics import (  # noqa: E402
     CpuMeter, Usage, cpu_percent, memory_percent, parse_meminfo, parse_proc_stat,
 )
 

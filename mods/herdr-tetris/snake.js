@@ -1,6 +1,7 @@
 // Snake game (port of src/snake.py): arrows turn, eat food, the snake speeds up as it grows.
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
+import * as core from "./core.js";
 
 const FRUITS = ["🍎", "🍓", "🍊", "🍒", "🍉"];
 const W = 30, H = 30, START = 3, FOOD = 10, BASE = 300, STEP = 10, MIN = 100; // 30 x 30 square grid, orca-tetris speeds
@@ -19,10 +20,7 @@ export class Snake {
   }
 
   placeFood() {
-    const taken = new Set(this.body.map(([r, c]) => r + "," + c));
-    const free = [];
-    for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (!taken.has(r + "," + c)) free.push([r, c]);
-    this.food = free.length ? free[Math.floor(Math.random() * free.length)] : null;
+    this.food = core.randomFreeCell(this.body, W, H);
     this.fruit = FRUITS[Math.floor(Math.random() * FRUITS.length)];
   }
 

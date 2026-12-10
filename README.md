@@ -4,7 +4,7 @@
 
 Languages: English (default) · Korean · Japanese · German · Spanish · French · Russian
 
-Terminal games for herdr's shared `herdr-dock` workspace: Tetris (`1`), Ladder (`2`), Snake (`3`), and Minesweeper (`4`). It opens on a fake system monitor, and `F1` switches between the monitor and the games.
+Terminal games for herdr's shared `herdr-dock` workspace: Tetris (`1`), Ladder (`2`), Snake (`3`), and Minesweeper (`4`). It opens on a fake system monitor, and `Ctrl+T` switches between the monitor and the games (in the herdr window, `F1` does the same).
 
 ## Installation
 
@@ -32,8 +32,8 @@ The dock code comes from the linked `herdr-dock-grid`, so link it as well.
 
 Commands behind the actions:
 
-- Linux / macOS: `python3 -X utf8 src/plugin.py start` and `... stop`
-- Windows: `python -X utf8 src/plugin.py start` and `... stop`
+- Linux / macOS: `python3 -X utf8 src/extend/plugin.py start` and `... stop`
+- Windows: `python -X utf8 src/extend/plugin.py start` and `... stop`
 
 On Windows, use the `-windows` action IDs:
 
@@ -41,7 +41,7 @@ On Windows, use the `-windows` action IDs:
 herdr plugin action invoke start-windows --plugin herdr-tetris
 ```
 
-Without herdr, run the game directly from the repository root with `python src/tetris.py`.
+Without herdr, run the game directly from the repository root: `python src/extend/tetris.py` on Windows, `python3 src/extend/tetris.py` on Linux and macOS.
 
 ## Language
 

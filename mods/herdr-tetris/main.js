@@ -4,21 +4,13 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { exec, theme, props, openOverlay } from "herdr";
+import { exec, theme, props, openOverlay, shared, setShared } from "herdr";
+import * as core from "./core.js";
+import { W, H, SHAPES, cellsOf, newGame } from "./core.js";
 import { Ladder } from "./ladder.js";
 import { Snake } from "./snake.js";
 import { Minesweeper } from "./minesweeper.js";
 
-const W = 12, H = 20; // board width 12 columns (was 10)
-const SHAPES = {
-  I: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
-  O: [[1, 1], [1, 1]],
-  T: [[0, 1, 0], [1, 1, 1], [0, 0, 0]],
-  S: [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
-  Z: [[1, 1, 0], [0, 1, 1], [0, 0, 0]],
-  J: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
-  L: [[0, 0, 1], [1, 1, 1], [0, 0, 0]],
-};
 const COLORS = { I: "#38bdf8", O: "#facc15", T: "#a855f7", S: "#22c55e", Z: "#ef4444", J: "#3b82f6", L: "#f97316" };
 
 // Fake dashboard data (names and wording follow src/monitor.py).
@@ -38,32 +30,50 @@ const HELP = ["F1  monitor / game", "1-4  tetris, ladder, snake, minesweeper", "
 const fmtDur = (sec) => { const s = Math.floor(sec); const h = Math.floor(s / 3600), mi = Math.floor((s % 3600) / 60), se = s % 60; return [h, mi, se].map((v) => String(v).padStart(2, "0")).join(":"); };
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const rotateCw = (m) => m.map((_, r) => m.map((row) => row[r]).reverse());
-const cellsOf = (m) => m.flatMap((row, r) => row.map((v, c) => (v ? [r, c] : null)).filter(Boolean));
-
-function newGame() {
-  const kinds = Object.keys(SHAPES);
-  return {
-    board: Array.from({ length: H }, () => Array(W).fill(null)),
-    score: 0, lines: 0, over: false,
-    next: kinds[Math.floor(Math.random() * kinds.length)],
-    cur: null,
-  };
-}
-
 function newMonitor() {
   const metrics = {};
   for (const name of [...SERVICES, THIS_PC]) metrics[name] = { cpu: rnd(10, 60), mem: rnd(20, 70), p95: rnd(40, 300), rps: rnd(20, 400) };
   return { metrics, totals: [], logs: [], input: "", output: [], started: Date.now() };
 }
 
+// The window is the monitor's size or the game's size; F1 and the game commands reopen it at the other one.
+// Opening the same key replaces the open window in place, so the size changes without moving it.
+const MONITOR_SIZE = { width: 600, height: 420 }; // 360 cut off the command line at the bottom
+const GAME_SIZE = { width: 560, height: 600 };
+const SCREEN_KEY = "herdr-tetris.screen"; // the screen to show (shared: survives the reopen)
+const LAST_GAME_KEY = "herdr-tetris.lastGame"; // the game F1 returns to
+const PENDING_KEY = "herdr-tetris.pending"; // the screen F1 asks the new window to show, read once by init
+const DOCK_KEY = "mod-open:herdr-tetris"; // dock-grid's shared id of the window it opened (its key: mod-win:herdr-tetris:<session>)
+let herdrSession = null; // herdr-app's start time, the <session> part of dock-grid's key
+const readSession = async () => {
+  const r = await exec("powershell", ["-NoProfile", "-Command", "(Get-Process herdr-app | Select-Object -First 1).StartTime.Ticks"], { timeout: 15000 }).catch(() => ({ stdout: "" }));
+  return r.stdout.trim() || null;
+};
+// Reopen the window at the screen's size. A window opened from the dock keeps dock-grid's key, so the new one
+// replaces it (one window, not two), and dock-grid's saved id is pointed at the new window.
+const reopenAt = (screen) => {
+  const size = screen === "monitor" ? MONITOR_SIZE : GAME_SIZE;
+  const self = (props() || {}).overlay;
+  const fromDock = self != null && shared(DOCK_KEY) === self && herdrSession != null;
+  const key = fromDock ? `mod-win:herdr-tetris:${herdrSession}` : "herdr-tetris";
+  // props are remembered per window key, so a dock or palette open can get an old screen back: the screen goes
+  // through shared state instead, and init reads it once.
+  setShared(PENDING_KEY, screen);
+  const id = openOverlay({ mod: "herdr-tetris", kind: "window", key, width: size.width, height: size.height, props: { screen } });
+  if (fromDock) setShared(DOCK_KEY, id);
+};
+
 const askClose = () => openOverlay({ mod: "confirm", kind: "dialog", props: { title: "Close this window?", detail: "Enter closes it. Esc keeps it open.", command: { name: "overlay.close", args: { id: props().overlay } } } });
 
 export default class HerdrTetris extends View {
   init(_props, cx) {
     this.handle = cx.focus_handle();
-    this.screen = "monitor"; // "monitor" | "tetris" | "ladder" | "snake" | "minesweeper"
-    this.lastGame = "tetris";
+    // Only a window reopened by F1 (reopenAt) has a pending screen; dock, palette and mod.open start on the monitor.
+    const pending = shared(PENDING_KEY);
+    setShared(PENDING_KEY, null);
+    // Only F1 (reopenAt) passes a screen; any other open (dock, palette, mod.open) starts on the monitor.
+    this.screen = pending ?? "monitor"; // "monitor" | "tetris" | "ladder" | "snake" | "minesweeper"
+    this.lastGame = shared(LAST_GAME_KEY) ?? "tetris";
     this.helpOpen = false; // Ctrl+H 도움말 창. Esc 로만 닫는다
     this.ladder = new Ladder();
     this.snake = new Snake();
@@ -77,6 +87,10 @@ export default class HerdrTetris extends View {
     cx.timer.every(50, (cx) => { if (this.screen === "snake" && !this.snake.over) { this.snakeAcc += 50; if (this.snakeAcc >= this.snake.interval()) { this.snakeAcc = 0; this.snake.tick(); cx.notify(); } } });
     cx.timer.every(600, (cx) => { this.tickMonitor(); cx.notify(); });
     this.readSystem(cx);
+    cx.spawn(async () => { this.handle.focus(); }); // so F1 reaches this window; focus can't move during render
+    cx.spawn(async () => {
+      if (herdrSession == null) herdrSession = await readSession();
+    });
 cx.timer.every(3000, (cx) => { this.readSystem(cx); });
   }
 
@@ -121,10 +135,10 @@ cx.timer.every(3000, (cx) => { this.readSystem(cx); });
     if (!line) return;
     this.m.output.push("$ " + line);
     const name = line.split(/\s+/)[0];
-    if (name === "game") { this.go("tetris"); return; }
-    if (name === "ladder") { this.go("ladder"); return; }
-    if (name === "snake") { this.go("snake"); return; }
-    if (name === "minesweeper" || name === "mine") { this.go("minesweeper"); return; }
+    if (name === "game") { this.go("tetris", cx); return; }
+    if (name === "ladder") { this.go("ladder", cx); return; }
+    if (name === "snake") { this.go("snake", cx); return; }
+    if (name === "minesweeper" || name === "mine") { this.go("minesweeper", cx); return; }
     if (name === "status") SERVICES.concat([THIS_PC]).forEach((n) => {
       const x = this.m.metrics[n];
       this.m.output.push(`${n.padEnd(14)} cpu ${Math.round(x.cpu)}%  mem ${Math.round(x.mem)}%  p95 ${x.p95}ms  rps ${x.rps}`);
@@ -145,9 +159,13 @@ cx.timer.every(3000, (cx) => { this.readSystem(cx); });
     return "█".repeat(n) + "░".repeat(cells - n);
   }
 
-  go(screen) {
-    if (screen !== "monitor") this.lastGame = screen;
+  go(screen, cx) {
+    const sizeChanges = (screen === "monitor") !== (this.screen === "monitor");
+    if (screen !== "monitor") { this.lastGame = screen; setShared(LAST_GAME_KEY, screen); }
+    setShared(SCREEN_KEY, screen);
     this.screen = screen;
+    if (sizeChanges) return reopenAt(screen); // the window is replaced at the other size
+    cx.notify();
   }
 
   renderScreen(t) {
@@ -221,62 +239,25 @@ cx.timer.every(3000, (cx) => { this.readSystem(cx); });
   }
 
   // ---- game ----
-  spawn() {
-    const g = this.g;
-    const kinds = Object.keys(SHAPES);
-    const kind = g.next;
-    g.next = kinds[Math.floor(Math.random() * kinds.length)];
-    const shape = SHAPES[kind];
-    g.cur = { kind, shape, row: 0, col: Math.floor((W - shape[0].length) / 2) };
-    if (this.collides(g.cur.shape, g.cur.row, g.cur.col)) g.over = true;
-  }
+  spawn() { core.spawn(this.g); }
 
-  collides(shape, row, col) {
-    return cellsOf(shape).some(([r, c]) => {
-      const br = row + r, bc = col + c;
-      return bc < 0 || bc >= W || br >= H || (br >= 0 && this.g.board[br][bc]);
-    });
-  }
-
-  lock() {
-    const { cur } = this.g;
-    const board = this.g.board;
-    for (const [r, c] of cellsOf(cur.shape)) if (cur.row + r >= 0) board[cur.row + r][cur.col + c] = cur.kind;
-    const kept = board.filter((row) => row.some((v) => !v));
-    const cleared = H - kept.length;
-    while (kept.length < H) kept.unshift(Array(W).fill(null));
-    this.g.board = kept;
-    this.g.lines += cleared;
-    this.g.score += [0, 100, 300, 500, 800][cleared] ?? 800;
-    this.spawn();
-  }
-
-  step() {
-    if (this.g.over) return;
-    const { cur } = this.g;
-    if (!this.collides(cur.shape, cur.row + 1, cur.col)) cur.row += 1;
-    else this.lock();
-  }
+  step() { core.step(this.g); }
 
   move(dc, dr, cx) {
     if (this.g.over) return;
-    const { cur } = this.g;
-    if (!this.collides(cur.shape, cur.row + dr, cur.col + dc)) { cur.row += dr; cur.col += dc; }
+    core.move(this.g, dc, dr);
     cx.notify();
   }
 
   rotate(cx) {
     if (this.g.over) return;
-    const { cur } = this.g;
-    const shape = rotateCw(cur.shape);
-    if (!this.collides(shape, cur.row, cur.col)) cur.shape = shape;
+    core.rotate(this.g);
     cx.notify();
   }
 
   drop(cx) {
     if (this.g.over) return;
-    while (!this.collides(this.g.cur.shape, this.g.cur.row + 1, this.g.cur.col)) this.g.cur.row += 1;
-    this.lock();
+    core.drop(this.g);
     cx.notify();
   }
 
@@ -313,15 +294,17 @@ cx.timer.every(3000, (cx) => { this.readSystem(cx); });
   }
 
   render(cx) {
+    const size = this.screen === "monitor" ? MONITOR_SIZE : GAME_SIZE;
     const t = theme();
     return v_flex()
       .id("herdr-tetris").relative()
       .track_focus(this.handle)
+      .on_mouse_down("left", () => this.handle.focus()) // a window takes the keyboard only when the mod asks for it
       .on_key_down((e, cx) => {
         if (e.keystroke === "ctrl-q") return askClose();
         if (this.helpOpen) { if (e.key === "escape") { this.helpOpen = false; cx.notify(); } return; }
         if (e.keystroke === "ctrl-h") { this.helpOpen = true; return cx.notify(); }
-        if (e.key === "f1") { if (this.screen === "monitor") this.go(this.lastGame); else this.go("monitor"); return cx.notify(); }
+        if (e.key === "f1") return this.go(this.screen === "monitor" ? this.lastGame : "monitor", cx);
         if (this.screen === "monitor") {
           if (e.key === "enter") return this.submit(cx);
           if (e.key === "backspace") { this.m.input = this.m.input.slice(0, -1); return cx.notify(); }
@@ -329,7 +312,7 @@ cx.timer.every(3000, (cx) => { this.readSystem(cx); });
           return;
         }
         const digit = { "1": "tetris", "2": "ladder", "3": "snake", "4": "minesweeper" }[e.key];
-        if (digit) return this.go(digit);
+        if (digit) return this.go(digit, cx);
         if (this.screen === "tetris") {
           if (e.key === "left") return this.move(-1, 0, cx);
           if (e.key === "right") return this.move(1, 0, cx);
@@ -341,7 +324,7 @@ cx.timer.every(3000, (cx) => { this.readSystem(cx); });
         if (this.screen === "ladder") return this.ladder.key(e, () => cx.notify()) && cx.notify();
         if (this.screen === "snake") return this.snake.key(e) && cx.notify();
         if (this.screen === "minesweeper") return this.mine.key(e) && cx.notify();
-      })      .size_full().min_h(0).p(14).gap(12).bg(t.popover).text_size(12)
+      })      .w(size.width).h(size.height).min_h(0).p(14).gap(12).bg(t.popover).text_size(12) // fixed size: the window's natural size follows it
       .child(this.screen === "monitor" ? this.renderMonitor(t) : this.renderScreen(t))
       .children(this.helpOpen ? [this.renderHelp(t)] : []);
   }

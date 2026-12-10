@@ -5,9 +5,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-import i18n  # noqa: E402
-
-
+from extend import i18n  # noqa: E402
 class LocaleFileTest(unittest.TestCase):
     def test_en_and_ko_have_the_same_keys(self):
         en = i18n.load_strings("en")

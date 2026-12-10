@@ -8,7 +8,7 @@ import json
 import locale
 import os
 
-SRC_DIR = os.path.dirname(os.path.abspath(__file__))
+SRC_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # src 폴더 (이 파일은 extend 안에 있다)
 LOCALE_DIR = os.path.join(SRC_DIR, "locales")
 CONFIG_PATH = os.path.join(SRC_DIR, "..", "config.json")
 SUPPORTED = ("en", "ko", "ja", "de", "es", "fr", "ru")

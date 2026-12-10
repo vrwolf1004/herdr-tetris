@@ -5,7 +5,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-from game import HEIGHT, WIDTH, ROTATIONS, KINDS, Game  # noqa: E402
+from core.game import HEIGHT, WIDTH, ROTATIONS, KINDS, Game  # noqa: E402
 
 
 def make_game(kind, rotation=0, row=0, col=0):

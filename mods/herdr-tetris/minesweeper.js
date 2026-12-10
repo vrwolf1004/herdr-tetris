@@ -1,6 +1,7 @@
 // Minesweeper (port of src/minesweeper.py): arrows move the cursor, Enter reveals, F flags, R restarts.
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
+import * as core from "./core.js";
 
 const ROWS = 21, COLS = 14, MINES = 40; // orca-tetris: 21x14, 40 mines
 const NUM = ["", "#38bdf8", "#22c55e", "#ef4444", "#a855f7", "#f97316", "#14b8a6", "#e5e7eb", "#9ca3af"];
@@ -18,15 +19,7 @@ export class Minesweeper {
     this.ended = null;
   }
 
-  neighbours(r, c) {
-    const out = [];
-    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-      if (!dr && !dc) continue;
-      const nr = r + dr, nc = c + dc;
-      if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) out.push([nr, nc]);
-    }
-    return out;
-  }
+  neighbours(r, c) { return core.neighbours(r, c, ROWS, COLS); }
 
   count(r, c) { return this.neighbours(r, c).filter(([nr, nc]) => this.mines.has(nr + "," + nc)).length; }
 
@@ -37,11 +30,7 @@ export class Minesweeper {
   }
 
   placeMines([fr, fc]) {
-    const safe = new Set([fr + "," + fc, ...this.neighbours(fr, fc).map(([r, c]) => r + "," + c)]);
-    const cand = [];
-    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (!safe.has(r + "," + c)) cand.push(r + "," + c);
-    for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
-    this.mines = new Set(cand.slice(0, MINES));
+    this.mines = core.pickMines(ROWS, COLS, MINES, [fr, fc]);
   }
 
   reveal(r, c) {

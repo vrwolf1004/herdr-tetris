@@ -9,9 +9,9 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SRC = os.path.join(ROOT, "src")
 sys.path.insert(0, SRC)
 
-import i18n  # noqa: E402
+from extend import i18n  # noqa: E402
 from usage_stub import FakeUsage  # noqa: E402
-from monitor import (  # noqa: E402
+from extend.monitor import (  # noqa: E402
     BOLD, DIM, GRAY, LOG_HISTORY, MEASURED_NAME, NAME_WIDTH, OUTPUT_LINES, RESET, SERVICES, STEP_SECONDS, USAGE_GRADIENT,
     WHITE, Monitor, display_width, heat_code, usage_value_text,
 )
@@ -346,10 +346,11 @@ class MonitorTest(unittest.TestCase):
             self.assertGreaterEqual(metric["rps"], 0)
 
     def test_monitor_does_not_depend_on_game_rules(self):
-        with open(os.path.join(SRC, "monitor.py"), encoding="utf-8") as file:
+        with open(os.path.join(SRC, "extend", "monitor.py"), encoding="utf-8") as file:
             source = file.read()
         self.assertNotIn("import game", source)
         self.assertNotIn("from game", source)
+        self.assertNotIn("core.game", source)
 
 
 if __name__ == "__main__":

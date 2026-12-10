@@ -8,9 +8,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-import plugin  # noqa: E402
-
-
+from extend import plugin  # noqa: E402
 class StartWithMarkerTest(unittest.TestCase):
     """running 표식: 호스트가 살아 있을 때만 '이미 실행 중'으로 보고, 죽었거나 옛 형식이면 표식을 지우고 시작한다."""
 

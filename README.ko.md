@@ -4,7 +4,7 @@
 
 지원 언어: 영어(기본) · 한국어 · 일본어 · 독일어 · 스페인어 · 프랑스어 · 러시아어
 
-herdr 공유 `herdr-dock` workspace에서 도는 터미널 게임입니다. 테트리스(`1`), 사다리 게임(`2`), 스네이크(`3`), 지뢰찾기(`4`)가 있습니다. 가짜 시스템 모니터 화면으로 시작하고, `F1`로 모니터와 게임을 오갑니다.
+herdr 공유 `herdr-dock` workspace에서 도는 터미널 게임입니다. 테트리스(`1`), 사다리 게임(`2`), 스네이크(`3`), 지뢰찾기(`4`)가 있습니다. 가짜 시스템 모니터 화면으로 시작하고, `Ctrl+T`로 모니터와 게임을 오갑니다(herdr 창에서는 `F1`도 같습니다).
 
 ## Installation
 
@@ -32,8 +32,8 @@ herdr plugin link /path/to/herdr-dock-grid
 
 액션 뒤의 명령:
 
-- Linux / macOS: `python3 -X utf8 src/plugin.py start`, `... stop`
-- Windows: `python -X utf8 src/plugin.py start`, `... stop`
+- Linux / macOS: `python3 -X utf8 src/extend/plugin.py start`, `... stop`
+- Windows: `python -X utf8 src/extend/plugin.py start`, `... stop`
 
 Windows에서는 `-windows` 액션 id를 씁니다:
 
@@ -41,7 +41,7 @@ Windows에서는 `-windows` 액션 id를 씁니다:
 herdr plugin action invoke start-windows --plugin herdr-tetris
 ```
 
-herdr 없이 실행하려면 저장소 루트에서 `python src/tetris.py`를 실행합니다.
+herdr 없이 실행하려면 저장소 루트에서 Windows는 `python src/extend/tetris.py`, Linux와 macOS는 `python3 src/extend/tetris.py`를 실행합니다.
 
 ## Language
 

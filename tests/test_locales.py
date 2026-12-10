@@ -6,9 +6,9 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-import i18n  # noqa: E402
-import minesweeper  # noqa: E402
-import snake  # noqa: E402
+from extend import i18n  # noqa: E402
+from extend import minesweeper  # noqa: E402
+from extend import snake  # noqa: E402
 
 PLACEHOLDER = re.compile(r"\{(\w+)")
 ALL_LANGUAGES = ("en", "ko", "ja", "de", "es", "fr", "ru")

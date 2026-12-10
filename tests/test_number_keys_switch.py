@@ -9,6 +9,7 @@
 """
 
 import copy
+import itertools
 import os
 import random
 import sys
@@ -17,21 +18,22 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-import i18n  # noqa: E402
-import minesweeper  # noqa: E402
-import snake  # noqa: E402
-import tetris  # noqa: E402
-from game import Game  # noqa: E402
+from extend import i18n  # noqa: E402
+from extend import minesweeper  # noqa: E402
+from extend import snake  # noqa: E402
+from extend import tetris  # noqa: E402
+from core.game import Game  # noqa: E402
 
 
 class FakeKeys:
-    """read_key 대신 쓴다. 준 키를 차례로 돌려주고, 다 떨어지면 interrupt 를 준다."""
+    """read_key 대신 쓴다. 준 키를 차례로 돌려주고, 다 떨어지면 Ctrl+Q, y 를 준다."""
 
     def __init__(self, keys):
         self.pending = list(keys)
+        self.exit_keys = itertools.cycle(("ctrl+q", "y"))
 
     def __call__(self, _timeout):
-        return self.pending.pop(0) if self.pending else "interrupt"
+        return self.pending.pop(0) if self.pending else next(self.exit_keys)
 
 
 def run(func, *args, keys):

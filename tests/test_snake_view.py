@@ -1,3 +1,4 @@
+import itertools
 import os
 import random
 import sys
@@ -6,19 +7,20 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-import i18n  # noqa: E402
-import snake  # noqa: E402
-import tetris  # noqa: E402
-from game import Game  # noqa: E402
-from monitor import Monitor  # noqa: E402
+from extend import i18n  # noqa: E402
+from extend import snake  # noqa: E402
+from extend import tetris  # noqa: E402
+from core.game import Game  # noqa: E402
+from extend.monitor import Monitor  # noqa: E402
 from usage_stub import FakeUsage  # noqa: E402
 
 
-def keys_then_interrupt(keys):
+def keys_then_quit(keys):
     pending = list(keys)
+    exit_keys = itertools.cycle(("ctrl+q", "y"))
 
     def fake_read_key(_timeout):
-        return pending.pop(0) if pending else "interrupt"
+        return pending.pop(0) if pending else next(exit_keys)
 
     return fake_read_key
 
@@ -28,7 +30,7 @@ def run_snake(keys, best=0):
     game = snake.Snake(rng=random.Random(1))
     game.dead = True  # 숫자 키로 넘어가는 경우를 보므로 판은 끝나 있다 (진행 중이면 숫자 키는 무시된다)
     game.best = best
-    with mock.patch.object(tetris, "read_key", side_effect=keys_then_interrupt(keys)), \
+    with mock.patch.object(tetris, "read_key", side_effect=keys_then_quit(keys)), \
             mock.patch.object(tetris, "draw", side_effect=lambda lines: frames.append("\n".join(lines))):
         result = tetris.play_snake(game, i18n.load_strings("en"))
     return result, frames, game
@@ -40,7 +42,7 @@ def run_play(keys, in_monitor=True):
     game = Game(random.Random(1))
     game.game_over = True  # 숫자 키로 넘어가는 경우를 보므로 판은 끝나 있다 (진행 중이면 숫자 키는 무시된다)
     frames = []
-    with mock.patch.object(tetris, "read_key", side_effect=keys_then_interrupt(keys)), \
+    with mock.patch.object(tetris, "read_key", side_effect=keys_then_quit(keys)), \
             mock.patch.object(tetris, "draw", side_effect=lambda lines: frames.append("\n".join(lines))):
         result = tetris.play(game, strings, monitor, in_monitor)
     return result, frames, game, monitor
@@ -74,9 +76,9 @@ class SnakeScreenTest(unittest.TestCase):
     def test_ctrl_t_returns_to_the_monitor(self):
         self.assertEqual(run_snake(["switch"])[0], "monitor")
 
-    def test_q_and_interrupt_quit(self):
+    def test_q_and_ctrl_q_quit(self):
         self.assertEqual(run_snake(["q"])[0], "quit")
-        self.assertEqual(run_snake(["interrupt"])[0], "quit")
+        self.assertEqual(run_snake(["ctrl+q", "y"])[0], "quit")
 
     def test_a_digit_key_leaves_the_snake_screen_for_that_game(self):
         result, frames, _ = run_snake(["2", "3"])
@@ -110,10 +112,10 @@ class MainFlowTest(unittest.TestCase):
     @mock.patch.object(tetris, "Game", new=finished_tetris)
     @mock.patch.object(snake.Snake, "status", new=lambda self: "lost")
     def test_tetris_to_snake_and_back_then_monitor_and_quit(self):
-        keys = ["switch", "3", "1", "switch", "interrupt"]
+        keys = ["switch", "3", "1", "switch", "ctrl+q", "y"]
         frames = []
         draw = mock.Mock(side_effect=lambda lines: frames.append("\n".join(lines)))
-        with mock.patch.object(tetris, "read_key", side_effect=keys_then_interrupt(keys)), \
+        with mock.patch.object(tetris, "read_key", side_effect=keys_then_quit(keys)), \
                 mock.patch.object(tetris, "draw", draw), \
                 mock.patch.object(tetris, "TerminalMode", self.NoTerminal), \
                 mock.patch.object(tetris.sys, "stdin") as stdin:

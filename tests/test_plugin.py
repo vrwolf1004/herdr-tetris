@@ -8,9 +8,7 @@ from unittest import mock
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
-import plugin  # noqa: E402
-
-
+from extend import plugin  # noqa: E402
 class ManifestTest(unittest.TestCase):
     def setUp(self):
         with open(os.path.join(ROOT, "herdr-plugin.toml"), "rb") as file:
@@ -38,7 +36,7 @@ class ManifestTest(unittest.TestCase):
                 expected = "python" if action["platforms"] == ["windows"] else "python3"
                 self.assertEqual(action["command"][0], expected)
                 self.assertEqual(action["command"][1:3], ["-X", "utf8"])
-                self.assertEqual(action["command"][3], "src/plugin.py")
+                self.assertEqual(action["command"][3], "src/extend/plugin.py")
                 self.assertIn(action["command"][4], ("start", "stop"))
 
 

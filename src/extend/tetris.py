@@ -1,8 +1,8 @@
-"""터미널에서 실행하는 테트리스. 실행: python src/tetris.py [--lang auto|en|ko]
+"""터미널에서 실행하는 테트리스. 실행: python src/extend/tetris.py [--lang auto|en|ko]
 
 게임 규칙은 game.py에 있고, 여기서는 화면 출력과 키 입력만 다룬다.
 처음 보이는 화면은 monitor.py 의 모니터링 화면이고, F1 로 게임과 오간다.
-화면 문자열은 locales/ 아래 언어 파일에서 읽는다(i18n.py 참고).
+화면 문자열은 locales/ 아래 언어 파일에서 읽는다(extend/i18n.py 참고).
 Windows(msvcrt)와 macOS/Linux(termios)를 모두 지원하며 표준 라이브러리만 쓴다.
 """
 
@@ -14,12 +14,16 @@ import sys
 import time
 import unicodedata
 
-from game import HEIGHT, WIDTH, ROTATIONS, Game
-from i18n import SUPPORTED, load_strings, resolve_language
-from ladder import Ladder
-from monitor import Monitor
-import minesweeper
-import snake
+
+# 파일을 직접 실행하면 src 가 import 경로에 없으므로 먼저 넣는다.
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from core.game import HEIGHT, WIDTH, ROTATIONS, Game  # noqa: E402
+from extend.i18n import SUPPORTED, load_strings, resolve_language  # noqa: E402
+from extend.ladder import Ladder  # noqa: E402
+from extend.monitor import Monitor  # noqa: E402
+from extend import minesweeper  # noqa: E402
+from extend import snake  # noqa: E402
 
 if os.name == "nt":
     import msvcrt
@@ -39,7 +43,6 @@ SPECIAL_KEYS = {
     "\n": "enter",
     "\x08": "backspace",
     "\x7f": "backspace",
-    "\x03": "interrupt",  # Windows 에서 Ctrl+C 가 글자로 들어올 때
     "\x11": "ctrl+q",  # Ctrl+Q: 종료를 묻는다 (확인은 confirm_quit)
 }
 # 방향키: Windows 콘솔은 0x00/0xE0 뒤에 코드, 그 외 터미널은 ESC [ 뒤에 문자가 온다.
@@ -163,7 +166,7 @@ def confirm_quit(strings):
     key = read_key(0.1)
     while not key:
         key = read_key(0.1)
-    return key == "interrupt" or key.lower() in ("y", "ㅛ")
+    return key.lower() in ("y", "ㅛ")
 
 
 def _read_key_windows(timeout):
@@ -266,8 +269,6 @@ def play_ladder(strings, state):
     while True:
         draw(ladder_lines(state["ladder"], state["selected"], strings))
         key = read_key(0.1)
-        if key == "interrupt":
-            return "quit"
         if key == "ctrl+q":
             if confirm_quit(strings):
                 return "quit"
@@ -298,8 +299,6 @@ def play_minesweeper(game, strings):
     while True:
         draw(game.render(time.monotonic(), text))
         key = read_key(0.1)
-        if key == "interrupt":
-            return "quit"
         if key == "ctrl+q":
             if confirm_quit(strings):
                 return "quit"
@@ -330,8 +329,6 @@ def play_snake(game, strings):
     while True:
         draw(game.render(text))
         key = read_key(0.02)
-        if key == "interrupt":
-            return "quit"
         if key == "ctrl+q":
             if confirm_quit(strings):
                 return "quit"
@@ -363,8 +360,6 @@ def play_monitor(monitor, strings):
         monitor.tick(time.time())
         draw(monitor.render())
         key = read_key(0.1)
-        if key == "interrupt":
-            return "quit"
         if key == "ctrl+q":
             if confirm_quit(strings):
                 return "quit"
@@ -402,8 +397,6 @@ def play(game, strings, monitor, in_monitor):
                 wait = max(0.0, min(0.1, next_fall - time.monotonic()))
         key = read_key(wait)
 
-        if key == "interrupt":
-            return "quit"
         if key == "ctrl+q":
             if confirm_quit(strings):
                 return "quit"
@@ -456,6 +449,25 @@ def play(game, strings, monitor, in_monitor):
             next_fall = time.monotonic() + fall_interval(game.level)
 
 
+def stdin_is_console():
+    """키 입력을 받을 진짜 콘솔인지. Windows 에서는 NUL 같은 장치도 isatty() 가 True 라서 GetConsoleMode 로 따로 확인한다."""
+    if not sys.stdin.isatty():
+        return False
+    if os.name != "nt":
+        return True
+    import ctypes
+    from ctypes import wintypes
+    try:
+        fd = sys.stdin.fileno()
+    except (AttributeError, OSError, ValueError):
+        return True
+    if not isinstance(fd, int):
+        return True  # 실제 파일이 아닌 stdin(테스트의 가짜 객체)은 isatty() 결과를 그대로 쓴다
+    handle = msvcrt.get_osfhandle(fd)
+    mode = wintypes.DWORD()
+    return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(mode)))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Terminal Tetris")
     parser.add_argument(
@@ -467,7 +479,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     strings = load_strings(resolve_language(args.lang))
 
-    if not sys.stdin.isatty():
+    if not stdin_is_console():
         print(strings["tty_required"])
         return 1
     monitor = Monitor(strings["monitor"])

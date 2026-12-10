@@ -5,10 +5,9 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-import i18n  # noqa: E402
-import tetris  # noqa: E402
-
-
+from extend import i18n  # noqa: E402
+from core.game import Game  # noqa: E402
+from extend import tetris  # noqa: E402
 class QuitConfirmTest(unittest.TestCase):
     def setUp(self):
         self.strings = i18n.load_strings("en")
@@ -28,9 +27,15 @@ class QuitConfirmTest(unittest.TestCase):
         with self.keys("n"):
             self.assertFalse(tetris.confirm_quit(self.strings))
 
-    def test_ctrl_c_still_quits(self):
-        with self.keys("interrupt"):
-            self.assertTrue(tetris.confirm_quit(self.strings))
+    def test_ctrl_c_at_the_question_is_a_cancel(self):
+        # Ctrl+C is not a quit key any more, so at the question it counts as "any other key"
+        with self.keys(""):
+            self.assertFalse(tetris.confirm_quit(self.strings))
+
+    def test_ctrl_c_on_the_game_screen_does_nothing(self):
+        # The game keeps running: Ctrl+C is ignored and the digit after it is the next key read
+        with mock.patch.object(tetris, "draw"), self.keys("", "1"):
+            self.assertEqual(tetris.play(Game(), self.strings, None, False), "1")
 
     def test_ladder_cancel_keeps_playing_then_y_quits(self):
         state = tetris.new_ladder_state()

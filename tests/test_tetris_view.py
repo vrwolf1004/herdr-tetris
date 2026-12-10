@@ -1,3 +1,4 @@
+import itertools
 import os
 import random
 import sys
@@ -6,25 +7,26 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-import i18n  # noqa: E402
-import tetris  # noqa: E402
-from game import Game  # noqa: E402
-from monitor import Monitor  # noqa: E402
+from extend import i18n  # noqa: E402
+from extend import tetris  # noqa: E402
+from core.game import Game  # noqa: E402
+from extend.monitor import Monitor  # noqa: E402
 
 
 def run_play(keys, in_monitor=True):
     """키 목록을 순서대로 넣고 play() 를 돌린다. 결과, 그려진 프레임, 게임, 모니터를 돌려준다.
 
-    키가 모두 끝나면 interrupt 를 넣어 루프를 끝낸다.
+    키가 모두 끝나면 Ctrl+Q, y 를 넣어 루프를 끝낸다.
     """
     strings = i18n.load_strings("en")
     monitor = Monitor(strings["monitor"], random.Random(1))
     game = Game(random.Random(1))
     frames = []
     pending = list(keys)
+    exit_keys = itertools.cycle(("ctrl+q", "y"))
 
     def fake_read_key(_timeout):
-        return pending.pop(0) if pending else "interrupt"
+        return pending.pop(0) if pending else next(exit_keys)
 
     with mock.patch.object(tetris, "read_key", side_effect=fake_read_key), \
             mock.patch.object(tetris, "draw", side_effect=lambda lines: frames.append("\n".join(lines))):
@@ -63,8 +65,8 @@ class ViewSwitchTest(unittest.TestCase):
         self.assertEqual(game.col, 2)  # 게임 화면에서 한 번 움직였다
         self.assertIn("SYSTEM MONITOR", frames[-1])
 
-    def test_q_is_text_on_monitor_and_interrupt_quits(self):
-        result, _, _, monitor = run_play(["q", "interrupt"])
+    def test_q_is_text_on_monitor_and_ctrl_q_quits(self):
+        result, _, _, monitor = run_play(["q", "ctrl+q", "y"])
         self.assertEqual(result, "quit")
         self.assertEqual(monitor.buffer, "q")
 

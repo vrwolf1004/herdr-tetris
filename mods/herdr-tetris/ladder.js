@@ -1,6 +1,7 @@
 // Ladder game (port of src/ladder.py): pick a start column, the path down the rungs is shown in yellow.
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
+import * as core from "./core.js";
 
 const COLUMNS = 10, ROWS = 10; // orca-tetris: 10 columns, 10 rows
 const PATH = "#facc15";
@@ -9,27 +10,13 @@ export class Ladder {
   constructor() { this.newLadder(); }
 
   newLadder() {
-    this.rungs = Array.from({ length: ROWS }, () => {
-      const row = Array(COLUMNS - 1).fill(false);
-      for (let c = 0; c < COLUMNS - 1;) {
-        if (Math.random() < 0.5) { row[c] = true; c += 2; } else c += 1;
-      }
-      return row;
-    });
+    this.rungs = core.makeRungs(COLUMNS, ROWS);
     this.selected = 0;
     this.path = null;
   }
 
   trace(start) {
-    let col = start;
-    const steps = [];
-    for (const row of this.rungs) {
-      const before = col;
-      if (col < COLUMNS - 1 && row[col]) col += 1;
-      else if (col > 0 && row[col - 1]) col -= 1;
-      steps.push([before, col]);
-    }
-    return { end: col, steps };
+    return core.tracePath(this.rungs, COLUMNS, start);
   }
 
   // returns true when the key was used

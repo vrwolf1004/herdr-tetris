@@ -6,8 +6,8 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-import minesweeper  # noqa: E402
-from minesweeper import COLS, MINES, NUMBER_COLORS, ROWS, KEY_MOVES, Minesweeper  # noqa: E402
+from extend import minesweeper  # noqa: E402
+from extend.minesweeper import COLS, MINES, NUMBER_COLORS, ROWS, KEY_MOVES, Minesweeper  # noqa: E402
 
 ANSI = re.compile(chr(27) + r"\[[0-9;]*m")
 

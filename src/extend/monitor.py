@@ -16,7 +16,7 @@ import time
 import unicodedata
 from collections import deque
 
-from sysmetrics import start_default_usage
+from extend.sysmetrics import start_default_usage
 
 TITLE = "SYSTEM MONITOR"
 HOST = "ops-node-07"

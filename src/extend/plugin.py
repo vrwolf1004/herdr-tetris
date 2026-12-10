@@ -5,7 +5,7 @@
   stop    host pane 을 닫고 dock 자리를 돌려준다 (액션 stop)
   host    pane 안에서 도는 진입점. 가짜 agent(표시 이름 mon)로 등록하고 게임을 돌린 뒤 해제한다
 
-게임 화면과 규칙은 tetris.py 와 game.py 가 맡고, 이 파일은 dock 과 herdr 연결만 맡는다.
+게임 화면은 extend/tetris.py, 규칙은 core/game.py 가 맡고, 이 파일은 dock 과 herdr 연결만 맡는다.
 stop 은 pane 을 닫아 게임 프로세스를 끝낸다. 그래서 host 의 finally 가 실행되지 않을 수 있고,
 agent 해제와 상태 파일 정리는 stop 에서도 한다.
 """
@@ -16,6 +16,10 @@ import re
 import subprocess
 import tempfile
 import sys
+
+# 파일을 직접 실행하면 src 가 import 경로에 없으므로 먼저 넣는다.
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 
 def _grid_src():
     """링크된 herdr-dock-grid 의 src 폴더. herdr_api 를 import 하기 전이라 herdr plugin list 를 직접 읽는다."""
@@ -38,9 +42,9 @@ grid_src = _grid_src()
 if grid_src is None:
     sys.exit("herdr-dock-grid 가 링크되어 있지 않습니다. 먼저 herdr plugin link <herdr-dock-grid 경로> 를 실행하세요.")
 sys.path.insert(0, grid_src)
-import dock_layout as dock
-import herdr_api
-import tetris  # noqa: E402
+from dockgrid_core import dock_layout as dock
+from dockgrid_extend import herdr_api
+from extend import tetris  # noqa: E402
 
 PLUGIN_ID = "herdr-tetris"
 SOURCE = f"plugin:{PLUGIN_ID}"
@@ -49,7 +53,7 @@ DOCK_KEY = "herdr-tetris"
 # agent 표시 이름. dock 안에서 이 이름으로 보인다.
 AGENT_ID = "mon"
 SIDEBAR_TOKEN_PREFIX = "herdr-sidebar"
-PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def default_state_dir():

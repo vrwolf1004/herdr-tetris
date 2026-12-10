@@ -7,8 +7,8 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-import ladder  # noqa: E402
-from ladder import Ladder, PATH_COLOR  # noqa: E402
+from extend import ladder  # noqa: E402
+from extend.ladder import Ladder, PATH_COLOR  # noqa: E402
 
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 

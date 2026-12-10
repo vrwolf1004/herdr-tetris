@@ -1,3 +1,4 @@
+import itertools
 import os
 import random
 import sys
@@ -6,26 +7,27 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-import i18n  # noqa: E402
-import minesweeper  # noqa: E402
-import tetris  # noqa: E402
-from game import Game  # noqa: E402
-from monitor import Monitor  # noqa: E402
+from extend import i18n  # noqa: E402
+from extend import minesweeper  # noqa: E402
+from extend import tetris  # noqa: E402
+from core.game import Game  # noqa: E402
+from extend.monitor import Monitor  # noqa: E402
 from usage_stub import FakeUsage  # noqa: E402
 
 
-def keys_then_interrupt(keys):
+def keys_then_quit(keys):
     pending = list(keys)
+    exit_keys = itertools.cycle(("ctrl+q", "y"))
 
     def fake_read_key(_timeout):
-        return pending.pop(0) if pending else "interrupt"
+        return pending.pop(0) if pending else next(exit_keys)
 
     return fake_read_key
 
 
 def run_minesweeper(keys, seed=1):
     frames = []
-    with mock.patch.object(tetris, "read_key", side_effect=keys_then_interrupt(keys)), \
+    with mock.patch.object(tetris, "read_key", side_effect=keys_then_quit(keys)), \
             mock.patch.object(tetris, "draw", side_effect=lambda lines: frames.append("\n".join(lines))):
         result = tetris.play_minesweeper(minesweeper.Minesweeper(rng=random.Random(seed)), i18n.load_strings("en"))
     return result, frames
@@ -37,7 +39,7 @@ def run_play(keys, in_monitor=True):
     game = Game(random.Random(1))
     game.game_over = True  # 숫자 키로 넘어가는 경우를 보므로 판은 끝나 있다 (진행 중이면 숫자 키는 무시된다)
     frames = []
-    with mock.patch.object(tetris, "read_key", side_effect=keys_then_interrupt(keys)), \
+    with mock.patch.object(tetris, "read_key", side_effect=keys_then_quit(keys)), \
             mock.patch.object(tetris, "draw", side_effect=lambda lines: frames.append("\n".join(lines))):
         result = tetris.play(game, strings, monitor, in_monitor)
     return result, frames, game, monitor
@@ -72,9 +74,9 @@ class MinesweeperScreenTest(unittest.TestCase):
     def test_ctrl_t_returns_to_the_monitor(self):
         self.assertEqual(run_minesweeper(["switch"])[0], "monitor")
 
-    def test_q_and_interrupt_quit(self):
+    def test_q_and_ctrl_q_quit(self):
         self.assertEqual(run_minesweeper(["q"])[0], "quit")
-        self.assertEqual(run_minesweeper(["interrupt"])[0], "quit")
+        self.assertEqual(run_minesweeper(["ctrl+q", "y"])[0], "quit")
 
     def test_a_digit_key_leaves_the_minesweeper_screen_for_that_game(self):
         result, frames = run_minesweeper(["2", "3", "4"])
@@ -88,7 +90,7 @@ class MinesweeperScreenTest(unittest.TestCase):
             self.assertIn("MINESWEEPER", frames[-1], key)
 
     def test_open_then_flag_draws_the_board_with_numbers_or_flags(self):
-        result, frames = run_minesweeper([" ", "f", "interrupt"])
+        result, frames = run_minesweeper([" ", "f", "ctrl+q", "y"])
         self.assertIn("MINES", frames[-1])
 
     def test_r_starts_a_new_round(self):
@@ -158,7 +160,7 @@ class CursorStepTest(unittest.TestCase):
         game = minesweeper.Minesweeper(mines={(0, 0)})
         game.cursor = start
         frames = []
-        with mock.patch.object(tetris, "read_key", side_effect=keys_then_interrupt(keys)), \
+        with mock.patch.object(tetris, "read_key", side_effect=keys_then_quit(keys)), \
                 mock.patch.object(tetris, "draw", side_effect=lambda lines: frames.append(chr(10).join(lines))):
             tetris.play_minesweeper(game, i18n.load_strings("en"))
         return game, frames
@@ -206,7 +208,7 @@ class MainFlowTest(unittest.TestCase):
         # 시작하면 모니터가 먼저 떠야 한다. 아무 키도 없으면 게임 화면이나 다른 게임으로 가지 않는다.
         frames = []
         draw = mock.Mock(side_effect=lambda lines: frames.append(chr(10).join(lines)))
-        with mock.patch.object(tetris, "read_key", side_effect=keys_then_interrupt([])):
+        with mock.patch.object(tetris, "read_key", side_effect=keys_then_quit([])):
             with mock.patch.object(tetris, "draw", draw):
                 with mock.patch.object(tetris, "TerminalMode", self.NoTerminal):
                     with mock.patch.object(tetris.sys, "stdin") as stdin:
@@ -218,10 +220,10 @@ class MainFlowTest(unittest.TestCase):
 
     @mock.patch.object(tetris, "Game", new=finished_tetris)
     def test_tetris_to_minesweeper_and_back_then_monitor_and_quit(self):
-        keys = ["switch", "4", "1", "switch", "interrupt"]
+        keys = ["switch", "4", "1", "switch", "ctrl+q", "y"]
         frames = []
         draw = mock.Mock(side_effect=lambda lines: frames.append("\n".join(lines)))
-        with mock.patch.object(tetris, "read_key", side_effect=keys_then_interrupt(keys)), \
+        with mock.patch.object(tetris, "read_key", side_effect=keys_then_quit(keys)), \
                 mock.patch.object(tetris, "draw", draw), \
                 mock.patch.object(tetris, "TerminalMode", self.NoTerminal), \
                 mock.patch.object(tetris.sys, "stdin") as stdin:

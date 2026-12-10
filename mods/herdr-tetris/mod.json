@@ -1,0 +1,20 @@
+{
+  "place": "none",
+  "title": "herdr-tetris",
+  "overlay": {
+    "kind": "window",
+    "key": "herdr-tetris",
+    "width": 600,
+    "height": 420
+  },
+  "palette": [
+    {
+      "title": "herdr-tetris: open",
+      "command": "mod.open",
+      "args": {
+        "name": "herdr-tetris"
+      },
+      "words": "herdr-tetris tetris games"
+    }
+  ]
+}
