@@ -1,4 +1,5 @@
 {
+  "quit_confirm": "Beenden? y zum Beenden, andere Taste zum Bleiben",
   "title": "TETRIS",
   "score": "PUNKTE",
   "lines": "ZEILEN",

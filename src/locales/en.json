@@ -1,4 +1,5 @@
 {
+  "quit_confirm": "Quit? Press y to quit, any other key to stay",
   "title": "TETRIS",
   "score": "SCORE",
   "lines": "LINES",

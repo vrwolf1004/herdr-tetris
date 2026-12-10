@@ -90,7 +90,7 @@ Game screen:
 | Rotate clockwise | `W` or `↑` |
 | Hard drop (+2 points per row, locks at once) | `Space` |
 | Pause / resume | `P` |
-| Quit | `Q` |
+| Quit (asks first: `y` quits) | `Ctrl+Q` |
 | Restart (only after game over) | `R` |
 
 Monitor screen:
@@ -100,11 +100,11 @@ Monitor screen:
 | Switch to the game | `Ctrl+T` or the `game` command |
 | Run the command line | `Enter` |
 | Edit the command line | letters, digits, `Backspace` |
-| Quit | `Ctrl+C` |
+| Quit (asks first: `y` quits) | `Ctrl+Q` |
 
 Game letter keys are case-insensitive. The game key map is in `src/tetris.py:42-55`. Arrow keys map to game actions there too.
 
-Quit with `Q` works only on the game screen, because letters typed on the monitor go to the command line. `Ctrl+C` quits from either screen.
+`Ctrl+Q` asks whether to quit, on either screen. Press `y` to quit; any other key keeps playing. `Ctrl+C` does not quit the game.
 
 Arrow keys are read differently per platform. Windows uses `msvcrt` codes (`src/tetris.py:39`, `src/tetris.py:126-135`). Other platforms read ESC sequences (`src/tetris.py:40`, `src/tetris.py:149-162`). The Windows path was not tested with real key presses in this environment. The ESC path has not been run at all.
 

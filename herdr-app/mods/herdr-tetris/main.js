@@ -1,10 +1,10 @@
-// herdr-app GUI for herdr-tetris. Opens on a fake system monitor (like src/monitor.py); Ctrl+T switches to the game.
-// Game keys: ←/→ move, ↑ rotate, ↓ soft drop, space hard drop. Monitor: type a command (help, status, logs, clear, game).
-// Esc closes.
+// herdr-app GUI for herdr-tetris. Opens on a fake system monitor (like src/monitor.py).
+// Game keys: ←/→ move, ↑ rotate, ↓ soft drop, space hard drop. Monitor: type a command (status, logs, clear, game).
+// Ctrl+H opens the help window; Esc closes it.
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { exec, theme, props, closeOverlay } from "herdr";
+import { exec, theme, props, openOverlay } from "herdr";
 import { Ladder } from "./ladder.js";
 import { Snake } from "./snake.js";
 import { Minesweeper } from "./minesweeper.js";
@@ -33,7 +33,7 @@ const LOG_TEMPLATES = [
   ["config.loader", "{s} configuration reloaded revision={n}"],
 ];
 const LOG_CODES = [200, 200, 200, 201, 304, 404, 500];
-const HELP = ["help    show commands", "status  services and this PC", "logs    recent log lines", "clear   clear output", "game    switch to the game (Ctrl+T also works)"];
+const HELP = ["F1  monitor / game", "1-4  tetris, ladder, snake, minesweeper", "Ctrl+H  this help (Esc closes it)", "Ctrl+Q  quit (asks first)", "", "monitor commands", "status  services and this PC", "logs    recent log lines", "clear   clear output", "game    switch to the game"];
 
 const fmtDur = (sec) => { const s = Math.floor(sec); const h = Math.floor(s / 3600), mi = Math.floor((s % 3600) / 60), se = s % 60; return [h, mi, se].map((v) => String(v).padStart(2, "0")).join(":"); };
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
@@ -57,11 +57,14 @@ function newMonitor() {
   return { metrics, totals: [], logs: [], input: "", output: [], started: Date.now() };
 }
 
+const askClose = () => openOverlay({ mod: "confirm", kind: "dialog", props: { title: "Close this window?", detail: "Enter closes it. Esc keeps it open.", command: { name: "overlay.close", args: { id: props().overlay } } } });
+
 export default class HerdrTetris extends View {
   init(_props, cx) {
     this.handle = cx.focus_handle();
     this.screen = "monitor"; // "monitor" | "tetris" | "ladder" | "snake" | "minesweeper"
     this.lastGame = "tetris";
+    this.helpOpen = false; // Ctrl+H 도움말 창. Esc 로만 닫는다
     this.ladder = new Ladder();
     this.snake = new Snake();
     this.mine = new Minesweeper();
@@ -122,8 +125,7 @@ cx.timer.every(3000, (cx) => { this.readSystem(cx); });
     if (name === "ladder") { this.go("ladder"); return; }
     if (name === "snake") { this.go("snake"); return; }
     if (name === "minesweeper" || name === "mine") { this.go("minesweeper"); return; }
-    if (name === "help") this.m.output.push(...HELP);
-    else if (name === "status") SERVICES.concat([THIS_PC]).forEach((n) => {
+    if (name === "status") SERVICES.concat([THIS_PC]).forEach((n) => {
       const x = this.m.metrics[n];
       this.m.output.push(`${n.padEnd(14)} cpu ${Math.round(x.cpu)}%  mem ${Math.round(x.mem)}%  p95 ${x.p95}ms  rps ${x.rps}`);
     });
@@ -200,7 +202,10 @@ cx.timer.every(3000, (cx) => { this.readSystem(cx); });
         .child(h_flex().gap(10).items_center()
           .child(div().text_color(t.foreground).font_bold().child(TITLE))
           .child(div().text_size(11).text_color(t.dim).child(`host ${HOST}  region ${REGION}  v${VERSION}`)))
-        .child(div().text_size(11).text_color(t.dim).font_family("JetBrains Mono").child(`${clock}  UP ${fmtDur(uptime)} `)))
+        .child(h_flex().gap(10).items_center()
+          .child(div().text_size(11).text_color(t.dim).font_family("JetBrains Mono").child(`${clock}  UP ${fmtDur(uptime)} `))
+          .child(div().id("herdr-tetris-close").w(24).h(24).rounded(8).flex().items_center().justify_center()
+            .text_color(t.dim).text_size(14).on_click((_e, cx) => askClose()).child("✕"))))
       .child(v_flex().gap(6).p(10).rounded(10).bg(t.raised).border(1).border_color(t.border)
         .children([...SERVICES, THIS_PC].map(row)))
       .child(v_flex().gap(2).p(10).rounded(10).bg(t.raised).border(1).border_color(t.border).font_family("JetBrains Mono").text_size(11)
@@ -208,7 +213,7 @@ cx.timer.every(3000, (cx) => { this.readSystem(cx); });
           .child(`${l.time} ${l.level.toUpperCase().padEnd(5)} ${l.module} ${l.text}`))))
       .child(div().text_size(11).text_color(t.dim).font_family("JetBrains Mono").truncate()
       .child(v_flex().gap(2).h(74).flex_none().p(10).rounded(10).bg(t.surface).border(1).border_color(t.border).font_family("JetBrains Mono").text_size(11).overflow_y_scroll()
-        .children(m.output.length ? m.output.slice(-3).map((l) => div().text_color(t.muted).truncate().child(l)) : [div().text_color(t.dim).child("type help and press Enter")]))
+        .children(m.output.length ? m.output.slice(-3).map((l) => div().text_color(t.muted).truncate().child(l)) : [div().text_color(t.dim).child("type a command and press Enter; Ctrl+H for help")]))
       .child(h_flex().gap(6).items_center().px(10).h(30).rounded(8).bg(t.raised).border(1).border_color(t.border).font_family("JetBrains Mono")
         .child(div().text_color(t.accent).child("$"))
         .child(div().flex_1().truncate().text_color(t.foreground).child(m.input + "▌")))
@@ -299,13 +304,23 @@ cx.timer.every(3000, (cx) => { this.readSystem(cx); });
           }))))));
   }
 
+  // Ctrl+H 도움말: 화면 위에 덮는 창. 닫기는 Esc 뿐이다.
+  renderHelp(t) {
+    return div().id("herdr-tetris-help").absolute().inset_0().bg("#00000080")
+      .child(v_flex().absolute().top(24).left(24).right(24).p(14).gap(8).rounded(12).bg(t.popover).border(1).border_color(t.border).shadow_md()
+        .child(div().text_size(14).font_semibold().text_color(t.foreground).child("Help"))
+        .children(HELP.map((line) => div().text_size(12).text_color(t.muted).font_family("JetBrains Mono").child(line || " "))));
+  }
+
   render(cx) {
     const t = theme();
     return v_flex()
-      .id("herdr-tetris")
+      .id("herdr-tetris").relative()
       .track_focus(this.handle)
       .on_key_down((e, cx) => {
-        if (e.key === "escape") return closeOverlay(props().overlay);
+        if (e.keystroke === "ctrl-q") return askClose();
+        if (this.helpOpen) { if (e.key === "escape") { this.helpOpen = false; cx.notify(); } return; }
+        if (e.keystroke === "ctrl-h") { this.helpOpen = true; return cx.notify(); }
         if (e.key === "f1") { if (this.screen === "monitor") this.go(this.lastGame); else this.go("monitor"); return cx.notify(); }
         if (this.screen === "monitor") {
           if (e.key === "enter") return this.submit(cx);
@@ -327,6 +342,7 @@ cx.timer.every(3000, (cx) => { this.readSystem(cx); });
         if (this.screen === "snake") return this.snake.key(e) && cx.notify();
         if (this.screen === "minesweeper") return this.mine.key(e) && cx.notify();
       })      .size_full().min_h(0).p(14).gap(12).bg(t.popover).text_size(12)
-      .child(this.screen === "monitor" ? this.renderMonitor(t) : this.renderScreen(t));
+      .child(this.screen === "monitor" ? this.renderMonitor(t) : this.renderScreen(t))
+      .children(this.helpOpen ? [this.renderHelp(t)] : []);
   }
 }

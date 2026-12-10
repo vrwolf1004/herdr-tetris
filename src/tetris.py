@@ -40,6 +40,7 @@ SPECIAL_KEYS = {
     "\x08": "backspace",
     "\x7f": "backspace",
     "\x03": "interrupt",  # Windows 에서 Ctrl+C 가 글자로 들어올 때
+    "\x11": "ctrl+q",  # Ctrl+Q: 종료를 묻는다 (확인은 confirm_quit)
 }
 # 방향키: Windows 콘솔은 0x00/0xE0 뒤에 코드, 그 외 터미널은 ESC [ 뒤에 문자가 온다.
 WIN_ARROW_KEYS = {"H": "up", "P": "down", "K": "left", "M": "right"}
@@ -136,7 +137,16 @@ def visible_width(text):
     return width
 
 
+_last_frame = []  # 마지막으로 그린 줄. Ctrl+Q 확인 창을 이 위에 얹는다.
+
+
 def draw(lines):
+    global _last_frame
+    _last_frame = lines
+    _paint(lines)
+
+
+def _paint(lines):
     # 가장 긴 줄 기준으로 가로를, 줄 수 기준으로 세로를 pane 한가운데에 맞춘다.
     cols, rows = shutil.get_terminal_size()
     left = max(0, (cols - max((visible_width(line) for line in lines), default=0)) // 2)
@@ -145,6 +155,15 @@ def draw(lines):
     body = "".join(pad + line + "\x1b[K\n" for line in lines)
     sys.stdout.write("\x1b[H" + "\x1b[2K\n" * top + body + "\x1b[J")
     sys.stdout.flush()
+
+
+def confirm_quit(strings):
+    """Ctrl+Q 를 받으면 마지막 화면 아래에 종료 확인을 띄운다. y 면 True, 다른 키면 False(계속)다. Ctrl+C 는 바로 끝낸다."""
+    _paint(_last_frame + ["", "  " + strings["quit_confirm"]])
+    key = read_key(0.1)
+    while not key:
+        key = read_key(0.1)
+    return key == "interrupt" or key.lower() in ("y", "ㅛ")
 
 
 def _read_key_windows(timeout):
@@ -202,6 +221,9 @@ class TerminalMode:
             self.fd = sys.stdin.fileno()
             self.saved = termios.tcgetattr(self.fd)
             tty.setcbreak(self.fd)
+            attrs = termios.tcgetattr(self.fd)
+            attrs[0] &= ~termios.IXON  # Ctrl+Q 가 터미널 흐름 제어(XON)로 먹히지 않게 끈다
+            termios.tcsetattr(self.fd, termios.TCSANOW, attrs)
         sys.stdout.write("\x1b[2J\x1b[?25l")
         sys.stdout.flush()
         return self
@@ -246,6 +268,10 @@ def play_ladder(strings, state):
         key = read_key(0.1)
         if key == "interrupt":
             return "quit"
+        if key == "ctrl+q":
+            if confirm_quit(strings):
+                return "quit"
+            continue
         if key == "switch":
             return "monitor"
         if not key:
@@ -274,6 +300,10 @@ def play_minesweeper(game, strings):
         key = read_key(0.1)
         if key == "interrupt":
             return "quit"
+        if key == "ctrl+q":
+            if confirm_quit(strings):
+                return "quit"
+            continue
         if key == "switch":
             return "monitor"
         if not key:
@@ -302,6 +332,10 @@ def play_snake(game, strings):
         key = read_key(0.02)
         if key == "interrupt":
             return "quit"
+        if key == "ctrl+q":
+            if confirm_quit(strings):
+                return "quit"
+            continue
         if key == "switch":
             return "monitor"
         if key in NUMBER_KEYS:
@@ -320,7 +354,7 @@ def play_snake(game, strings):
             next_tick = now + game.interval()
 
 
-def play_monitor(monitor):
+def play_monitor(monitor, strings):
     """모니터 화면만 돌린다. 'back'(F1), 'game'(game 명령), 'quit' 중 하나를 반환한다.
 
     숫자 키는 입력줄 글자다. 게임으로 가지 않는다.
@@ -331,6 +365,10 @@ def play_monitor(monitor):
         key = read_key(0.1)
         if key == "interrupt":
             return "quit"
+        if key == "ctrl+q":
+            if confirm_quit(strings):
+                return "quit"
+            continue
         if key == "switch":
             return "back"
         if key == "enter":
@@ -366,6 +404,10 @@ def play(game, strings, monitor, in_monitor):
 
         if key == "interrupt":
             return "quit"
+        if key == "ctrl+q":
+            if confirm_quit(strings):
+                return "quit"
+            continue
         if not in_monitor and key in NUMBER_KEYS:
             return key
         if key == "switch":
@@ -441,7 +483,7 @@ def main(argv=None):
                 if screen == "monitor" and back == "tetris":
                     result = play(game, strings, monitor, True)
                 elif screen == "monitor":
-                    result = play_monitor(monitor)
+                    result = play_monitor(monitor, strings)
                     if result == "back":
                         screen = back
                         continue
