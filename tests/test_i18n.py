@@ -6,6 +6,34 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
 from extend import i18n  # noqa: E402
+class LookupFallbackTest(unittest.TestCase):
+    def test_missing_top_level_key_falls_back_to_english(self):
+        english = {"title": "Tetris", "score": "Score", "controls": ["a"]}
+        korean = {"title": "테트리스", "controls": ["가"]}  # score 가 빠진 언어 파일
+        with mock.patch.object(i18n, "load_strings", side_effect=lambda lang: english if lang == "en" else korean):
+            strings = i18n.lookup_strings("ko")
+        self.assertEqual(strings["title"], "테트리스")
+        self.assertEqual(strings["score"], "Score")
+
+    def test_missing_key_inside_section_falls_back_to_english(self):
+        english = {"monitor": {"prompt": "> ", "not_found": "no service {name}"}}
+        korean = {"monitor": {"prompt": "> "}}
+        with mock.patch.object(i18n, "load_strings", side_effect=lambda lang: english if lang == "en" else korean):
+            strings = i18n.lookup_strings("ko")
+        self.assertEqual(strings["monitor"]["not_found"], "no service {name}")
+
+    def test_english_is_returned_as_is(self):
+        english = {"title": "Tetris"}
+        with mock.patch.object(i18n, "load_strings", return_value=english) as load:
+            self.assertEqual(i18n.lookup_strings("en"), {"title": "Tetris"})
+        load.assert_called_once_with("en")
+
+    def test_real_files_fill_every_key_for_every_language(self):
+        english = i18n.load_strings("en")
+        for lang in ("ko", "ja", "de", "es", "fr", "ru"):
+            self.assertEqual(set(i18n.lookup_strings(lang)), set(english), lang)
+
+
 class LocaleFileTest(unittest.TestCase):
     def test_en_and_ko_have_the_same_keys(self):
         en = i18n.load_strings("en")

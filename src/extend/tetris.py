@@ -19,7 +19,7 @@ import unicodedata
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core.game import HEIGHT, WIDTH, ROTATIONS, Game  # noqa: E402
-from extend.i18n import SUPPORTED, load_strings, resolve_language  # noqa: E402
+from extend.i18n import SUPPORTED, load_strings, lookup_strings, resolve_language  # noqa: E402
 from extend.ladder import Ladder  # noqa: E402
 from extend.monitor import Monitor  # noqa: E402
 from extend import minesweeper  # noqa: E402
@@ -477,7 +477,7 @@ def main(argv=None):
         help="display language (default: auto; overrides HERDR_TETRIS_LANG and config.json)",
     )
     args = parser.parse_args(argv)
-    strings = load_strings(resolve_language(args.lang))
+    strings = lookup_strings(resolve_language(args.lang))
 
     if not stdin_is_console():
         print(strings["tty_required"])
