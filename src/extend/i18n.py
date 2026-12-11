@@ -55,3 +55,22 @@ def resolve_language(cli_value=None):
 def load_strings(lang):
     with open(os.path.join(LOCALE_DIR, lang + ".json"), encoding="utf-8") as f:
         return json.load(f)
+
+
+def _overlay(base, top):
+    """top 의 값을 base 위에 얹는다. 중첩된 묶음은 안쪽까지 합친다."""
+    merged = dict(base)
+    for key, value in top.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = _overlay(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def lookup_strings(lang):
+    """화면에 쓸 문구. 언어 파일에 빠진 키는 영어 파일의 값으로 채운다 (strings[키] 조회 전체에 적용)."""
+    english = load_strings(DEFAULT)
+    if lang == DEFAULT:
+        return english
+    return _overlay(english, load_strings(lang))
